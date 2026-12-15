@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#38231F" />
+  <title>Gossip Hub — Good Food. Great Gossip.</title>
+  <meta name="description" content="Gossip Hub cafe: burgers, pizza, momos, pasta, wraps, sandwiches, Maggie, shakes and chai. Good food, great vibes, better conversations." />
+  <link rel="icon" href="images/favicon.ico" />
+
+  <!-- Skip the intro instantly (before paint) if it was already seen this session. -->
+  <script>document.documentElement.classList.add("js");try{if(sessionStorage.getItem("gossiphub-intro-seen")==="1")document.documentElement.classList.add("intro-seen")}catch(e){}</script>
+
+  <!-- Fonts: Clash Display (headings), Poppins ExtraBold (page titles), Manrope (body, navigation, buttons, prices), Playfair Display italic (small captions) -->
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@600,700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&family=Playfair+Display:ital,wght@1,400..900&family=Poppins:wght@800&display=swap" />
+
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="JS/script.js" defer></script>
+</head>
+<body data-page="home">
+
+  <!-- ═══════════════ INTRO ═══════════════ -->
+  <div id="gh-intro" role="dialog" aria-label="The Gossip Hub intro" class="fixed inset-0 z-[100] overflow-hidden">
+    <!-- Curtain 2 (underneath): cherry, lifts a beat after the main one -->
+    <div aria-hidden="true" class="intro-curtain2 absolute inset-0 bg-cherry"></div>
+    <!-- Curtain 1: the intro itself -->
+    <div class="intro-curtain1 absolute inset-0 flex items-center justify-center overflow-hidden bg-espresso text-cream">
+      <div aria-hidden="true" class="intro-halo absolute inset-0 bg-[radial-gradient(75%_65%_at_50%_45%,rgba(217,107,75,.28),transparent_72%)]"></div>
+      <div aria-hidden="true" class="intro-core pointer-events-none absolute left-1/2 top-[45%] aspect-square w-[max(110vmin,420px)] rounded-full bg-[radial-gradient(circle,rgba(232,54,86,.62),rgba(190,40,70,.22)_40%,transparent_68%)]"></div>
+
+      <!-- drifting sparkles -->
+      <div class="intro-sparkles" aria-hidden="true">
+        <span class="intro-spark absolute rounded-full bg-peach" style="left:12%;top:62%;width:6px;height:6px;--sd:0s"></span>
+        <span class="intro-spark absolute rounded-full bg-terra" style="left:22%;top:30%;width:4px;height:4px;--sd:.36s"></span>
+        <span class="intro-spark absolute rounded-full bg-cream" style="left:31%;top:78%;width:5px;height:5px;--sd:.66s"></span>
+        <span class="intro-spark absolute rounded-full bg-terra" style="left:44%;top:18%;width:3px;height:3px;--sd:.18s"></span>
+        <span class="intro-spark absolute rounded-full bg-cream" style="left:57%;top:84%;width:6px;height:6px;--sd:.54s"></span>
+        <span class="intro-spark absolute rounded-full bg-cream" style="left:66%;top:26%;width:4px;height:4px;--sd:.84s"></span>
+        <span class="intro-spark absolute rounded-full bg-peach" style="left:74%;top:70%;width:5px;height:5px;--sd:.12s"></span>
+        <span class="intro-spark absolute rounded-full bg-terra" style="left:86%;top:44%;width:4px;height:4px;--sd:.42s"></span>
+        <span class="intro-spark absolute rounded-full bg-cream" style="left:92%;top:80%;width:3px;height:3px;--sd:.72s"></span>
+        <span class="intro-spark absolute rounded-full bg-terra" style="left:6%;top:40%;width:4px;height:4px;--sd:.96s"></span>
+        <span class="intro-spark absolute rounded-full bg-cream" style="left:50%;top:56%;width:3px;height:3px;--sd:.3s"></span>
+        <span class="intro-spark absolute rounded-full bg-peach" style="left:38%;top:40%;width:3px;height:3px;--sd:1.08s"></span>
+      </div>
+
+      <!-- hand-drawn strokes (separate paths for wide and tall screens) -->
+      <svg aria-hidden="true" viewBox="0 0 800 600" preserveAspectRatio="none" class="intro-strokes absolute inset-0 h-full w-full portrait:hidden">
+        <path class="intro-wave" pathLength="1" d="M60 545 C 200 490, 300 590, 440 545 S 680 490, 760 530" fill="none" stroke="#DCDDBD" stroke-width="6" stroke-linecap="round" />
+        <path class="intro-squiggle" pathLength="1" d="M700 90 c 30 -30, 70 -10, 50 25 M720 140 l 40 -10 M690 60 l 10 -35" fill="none" stroke="#DCDDBD" stroke-width="5" stroke-linecap="round" />
+      </svg>
+      <svg aria-hidden="true" viewBox="0 0 400 800" preserveAspectRatio="none" class="intro-strokes absolute inset-0 h-full w-full landscape:hidden">
+        <path class="intro-wave" pathLength="1" d="M18 700 C 110 660, 160 750, 232 705 S 352 660, 386 690" fill="none" stroke="#DCDDBD" stroke-width="5" stroke-linecap="round" />
+        <path class="intro-squiggle" pathLength="1" d="M318 92 c 20 -20, 46 -6, 33 16 M331 124 l 27 -6 M310 72 l 6 -22" fill="none" stroke="#DCDDBD" stroke-width="4" stroke-linecap="round" />
+      </svg>
+
+      <!-- gossip bubbles: pop in, then float -->
+      <span class="intro-bubble absolute left-[6%] top-[14%] -rotate-6" style="--bd:0s;--bf:2.4s"><span class="intro-bubble-in block rounded-[1.2em] px-3 py-1.5 font-serif text-sm italic shadow-[0_10px_24px_-12px_rgba(0,0,0,.6)] sm:px-4 sm:py-2 sm:text-base md:text-xl bg-cream text-espresso">did you hear?</span></span>
+      <span class="intro-bubble absolute right-[7%] top-[20%] rotate-6" style="--bd:.15s;--bf:2.7s"><span class="intro-bubble-in block rounded-[1.2em] px-3 py-1.5 font-serif text-sm italic shadow-[0_10px_24px_-12px_rgba(0,0,0,.6)] sm:px-4 sm:py-2 sm:text-base md:text-xl bg-terra text-espresso">spill it!</span></span>
+      <span class="intro-bubble absolute left-[8%] bottom-[18%] rotate-3 [@media(max-height:500px)]:hidden" style="--bd:.3s;--bf:3s"><span class="intro-bubble-in block rounded-[1.2em] px-3 py-1.5 font-serif text-sm italic shadow-[0_10px_24px_-12px_rgba(0,0,0,.6)] sm:px-4 sm:py-2 sm:text-base md:text-xl bg-cream text-espresso">no way…</span></span>
+      <span class="intro-bubble absolute right-[8%] bottom-[13%] -rotate-3 [@media(max-height:500px)]:hidden" style="--bd:.45s;--bf:3.3s"><span class="intro-bubble-in block rounded-[1.2em] px-3 py-1.5 font-serif text-sm italic shadow-[0_10px_24px_-12px_rgba(0,0,0,.6)] sm:px-4 sm:py-2 sm:text-base md:text-xl bg-terra text-espresso">fries first.</span></span>
+
+      <!-- opening beat: "someone's typing…" bubble that bursts into a shockwave -->
+      <div aria-hidden="true" class="intro-typing absolute left-1/2 top-[45%] flex items-center gap-1.5 rounded-[1.4em] rounded-bl-md bg-cream px-5 py-4 sm:gap-2 sm:px-7 sm:py-5 shadow-[0_18px_40px_-16px_rgba(0,0,0,.7)]">
+        <span class="intro-dot h-2.5 w-2.5 rounded-full bg-cherry sm:h-3.5 sm:w-3.5" style="--dd:.25s"></span>
+        <span class="intro-dot h-2.5 w-2.5 rounded-full bg-cherry sm:h-3.5 sm:w-3.5" style="--dd:.37s"></span>
+        <span class="intro-dot h-2.5 w-2.5 rounded-full bg-cherry sm:h-3.5 sm:w-3.5" style="--dd:.49s"></span>
+      </div>
+      <div aria-hidden="true" class="intro-shock absolute left-1/2 top-[45%] h-28 w-28 rounded-full border-2 border-peach/70"></div>
+
+      <!-- wordmark + tagline -->
+      <div class="relative flex flex-col items-center px-4">
+        <div class="text-cream" style="font-size:min(18vw,19vh)">
+          <div class="intro-neon">
+            <span class="flex flex-col items-center font-display uppercase leading-[0.82]" aria-label="The Gossip Hub">
+              <span aria-hidden="true" class="intro-line intro-the flex overflow-hidden"><span class="intro-letter inline-block" style="--li:-1.5">The</span></span>
+              <span aria-hidden="true" class="intro-line flex pb-[0.04em] overflow-hidden"><span class="intro-letter inline-block" style="--li:0">G</span><span class="intro-letter inline-block" style="--li:1">O</span><span class="intro-letter inline-block" style="--li:2">S</span><span class="intro-letter inline-block" style="--li:3">S</span><span class="intro-letter inline-block" style="--li:4">I</span><span class="intro-letter inline-block" style="--li:5">P</span></span>
+              <span aria-hidden="true" class="intro-line flex pb-[0.04em] overflow-hidden"><span class="intro-letter inline-block" style="--li:6">H</span><span class="intro-letter inline-block" style="--li:7">U</span><span class="intro-letter inline-block" style="--li:8">B</span></span>
+            </span>
+          </div>
+        </div>
+        <p class="mt-6 flex max-w-[22ch] flex-wrap justify-center gap-x-[0.45em] text-center text-[clamp(.8rem,2.6vw,1.15rem)] font-semibold tracking-[0.18em] text-peach sm:max-w-none" aria-label="GOOD FOOD. GREAT VIBES. BETTER CONVERSATIONS.">
+          <span class="inline-flex gap-x-[0.45em]"><span aria-hidden="true" class="intro-word inline-block" style="--wi:0">GOOD</span><span aria-hidden="true" class="intro-word inline-block" style="--wi:1">FOOD.</span></span>
+          <span class="inline-flex gap-x-[0.45em]"><span aria-hidden="true" class="intro-word inline-block" style="--wi:2">GREAT</span><span aria-hidden="true" class="intro-word inline-block" style="--wi:3">VIBES.</span></span>
+          <span class="inline-flex gap-x-[0.45em]"><span aria-hidden="true" class="intro-word inline-block" style="--wi:4">BETTER</span><span aria-hidden="true" class="intro-word inline-block" style="--wi:5">CONVERSATIONS.</span></span>
+        </p>
+      </div>
+
+      <!-- footer: progress + skip, kept clear of the notch / home bar -->
+      <div class="absolute inset-x-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-4">
+        <div aria-hidden="true" class="intro-progress flex min-w-0 flex-col gap-1.5">
+          <span class="flex items-baseline gap-2 font-serif text-sm italic text-peach/90">spilling the tea… <span id="intro-pct" class="font-sans text-xs not-italic tabular-nums text-cream/70">0%</span></span>
+          <span class="h-[3px] w-32 overflow-hidden rounded-full bg-cream/15 sm:w-40"><span id="intro-bar" class="block h-full origin-left rounded-full bg-terra" style="transform:scaleX(0)"></span></span>
+        </div>
+        <button id="intro-skip" type="button" class="intro-skip shrink-0 rounded-full border border-cream/30 px-4 py-2 text-sm text-cream/80 transition-colors hover:bg-cream hover:text-espresso">Skip intro</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ HEADER ═══════════════ -->
+  <header id="site-header" class="absolute inset-x-0 top-0 z-[70] px-2 sm:px-4">
+    <nav id="main-nav" aria-label="Main" class="mx-auto flex items-center justify-between gap-3 transition-[max-width,height,margin,padding,border-radius,background-color,box-shadow,backdrop-filter] duration-500 ease-[cubic-bezier(.22,1,.36,1)] mt-0 h-[84px] max-w-[1320px] rounded-none pl-1 pr-1 sm:pl-2 sm:pr-2">
+      <!-- Logo -->
+      <a href="index.html" class="shrink-0 rounded-xl" aria-label="The Gossip Hub — home">
+        <div class="nav-logo">
+          <img id="nav-logo-img" src="images/logo-the.png" alt="The Gossip Hub" width="900" height="564" draggable="false" class="w-auto select-none transition-[height] duration-500 ease-[cubic-bezier(.22,1,.36,1)] h-[62px] sm:h-[68px]" />
+        </div>
+      </a>
+
+      <!-- Desktop links -->
+      <ul id="nav-links" class="relative isolate hidden items-center md:flex">
+        <li aria-hidden="true" id="nav-hover" class="pointer-events-none absolute left-0 top-0 -z-10 rounded-full" style="background-color:#38231F0d;opacity:0"></li>
+        <li class="nav-link-item" style="--i:0"><a href="index.html" data-route-link="home" class="relative block px-3.5 py-2 text-[0.95rem] font-semibold tracking-[0.01em] transition-colors duration-300 lg:px-5"><span class="relative">Home</span></a></li>
+        <li class="nav-link-item" style="--i:1"><a href="about.html" data-route-link="about" class="relative block px-3.5 py-2 text-[0.95rem] font-semibold tracking-[0.01em] transition-colors duration-300 lg:px-5"><span class="relative">About</span></a></li>
+        <li class="nav-link-item" style="--i:2"><a href="menu.html" data-route-link="menu" class="relative block px-3.5 py-2 text-[0.95rem] font-semibold tracking-[0.01em] transition-colors duration-300 lg:px-5"><span class="relative">Menu</span></a></li>
+        <li class="nav-link-item" style="--i:3"><a href="gallery.html" data-route-link="gallery" class="relative block px-3.5 py-2 text-[0.95rem] font-semibold tracking-[0.01em] transition-colors duration-300 lg:px-5"><span class="relative">Gallery</span></a></li>
+        <li class="nav-link-item" style="--i:4"><a href="contact.html" data-route-link="contact" class="relative block px-3.5 py-2 text-[0.95rem] font-semibold tracking-[0.01em] transition-colors duration-300 lg:px-5"><span class="relative">Contact</span></a></li>
+        <!-- Active indicator: a short burgundy stroke with a dot -->
+        <li aria-hidden="true" id="nav-active" class="pointer-events-none absolute left-0 top-0 flex w-7 items-center justify-center gap-1">
+          <span class="h-[3px] w-4 rounded-full" style="background-color:#942D43"></span>
+          <span class="h-[3px] w-[3px] rounded-full" style="background-color:#942D43"></span>
+        </li>
+      </ul>
+
+      <!-- Right cluster -->
+      <div class="nav-right flex items-center gap-2">
+        <button id="cart-btn" type="button" aria-label="Open cart, 0 items" style="background-color:#38231F;color:#FFF0DA" class="group relative grid h-11 w-11 shrink-0 place-items-center rounded-full shadow-[0_6px_16px_-8px_rgba(56,35,31,.7)] transition-transform duration-300 hover:-translate-y-0.5 active:scale-95">
+          <span aria-hidden="true" class="absolute inset-0 rounded-full opacity-0 transition-opacity duration-300 group-hover:opacity-100" style="background-color:#942D43"></span>
+          <span id="cart-bag" class="relative"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="h-[19px] w-[19px]" aria-hidden="true"><path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/></svg></span>
+          <span id="cart-badge" hidden style="background-color:#942D43;color:#FFF0DA;box-shadow:0 0 0 2px #FFF0DA" class="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold tabular-nums">0</span>
+        </button>
+        <button id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav" style="color:#38231F;box-shadow:inset 0 0 0 1.5px #38231F26" class="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/60 backdrop-blur transition active:scale-95 md:hidden">
+          <span class="relative block h-3 w-5">
+            <span class="burger-top absolute left-0 top-0 block h-[2px] w-5 rounded-full bg-current"></span>
+            <span class="burger-bot absolute bottom-0 right-0 block h-[2px] rounded-full bg-current"></span>
+          </span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Mobile drawer -->
+  <div id="mobile-nav" role="dialog" aria-modal="true" aria-label="Menu" hidden class="fixed inset-0 z-[60] flex flex-col overflow-y-auto px-6 pb-8 pt-[108px] md:hidden" style="background-color:#FFF0DA;color:#38231F">
+    <ul class="flex flex-col">
+      <li class="mnav-item border-b" style="border-color:#38231F1a;--i:0"><a href="index.html" data-route-link="home" class="group flex items-center gap-4 py-4"><span class="w-6 font-serif text-sm italic opacity-60">01</span><span class="font-display text-[clamp(2.1rem,11vw,3rem)] uppercase leading-none transition-transform duration-300 group-active:translate-x-1">Home</span><span class="mnav-dot ml-auto h-2.5 w-2.5 rounded-full" style="background-color:#942D43"></span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mnav-arrow ml-auto h-5 w-5 opacity-30" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></li>
+      <li class="mnav-item border-b" style="border-color:#38231F1a;--i:1"><a href="about.html" data-route-link="about" class="group flex items-center gap-4 py-4"><span class="w-6 font-serif text-sm italic opacity-60">02</span><span class="font-display text-[clamp(2.1rem,11vw,3rem)] uppercase leading-none transition-transform duration-300 group-active:translate-x-1">About</span><span class="mnav-dot ml-auto h-2.5 w-2.5 rounded-full" style="background-color:#942D43"></span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mnav-arrow ml-auto h-5 w-5 opacity-30" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></li>
+      <li class="mnav-item border-b" style="border-color:#38231F1a;--i:2"><a href="menu.html" data-route-link="menu" class="group flex items-center gap-4 py-4"><span class="w-6 font-serif text-sm italic opacity-60">03</span><span class="font-display text-[clamp(2.1rem,11vw,3rem)] uppercase leading-none transition-transform duration-300 group-active:translate-x-1">Menu</span><span class="mnav-dot ml-auto h-2.5 w-2.5 rounded-full" style="background-color:#942D43"></span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mnav-arrow ml-auto h-5 w-5 opacity-30" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></li>
+      <li class="mnav-item border-b" style="border-color:#38231F1a;--i:3"><a href="gallery.html" data-route-link="gallery" class="group flex items-center gap-4 py-4"><span class="w-6 font-serif text-sm italic opacity-60">04</span><span class="font-display text-[clamp(2.1rem,11vw,3rem)] uppercase leading-none transition-transform duration-300 group-active:translate-x-1">Gallery</span><span class="mnav-dot ml-auto h-2.5 w-2.5 rounded-full" style="background-color:#942D43"></span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mnav-arrow ml-auto h-5 w-5 opacity-30" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></li>
+      <li class="mnav-item border-b" style="border-color:#38231F1a;--i:4"><a href="contact.html" data-route-link="contact" class="group flex items-center gap-4 py-4"><span class="w-6 font-serif text-sm italic opacity-60">05</span><span class="font-display text-[clamp(2.1rem,11vw,3rem)] uppercase leading-none transition-transform duration-300 group-active:translate-x-1">Contact</span><span class="mnav-dot ml-auto h-2.5 w-2.5 rounded-full" style="background-color:#942D43"></span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mnav-arrow ml-auto h-5 w-5 opacity-30" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></li>
+    </ul>
+    <div class="mnav-foot mt-auto pt-10">
+      <button id="mnav-cart" type="button" class="flex h-14 w-full items-center justify-center gap-2 rounded-full font-bold transition active:scale-[0.98]" style="background-color:#942D43;color:#FFF0DA">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/></svg><span id="mnav-cart-label">View cart</span>
+      </button>
+      <p class="mt-5 text-center font-serif text-lg italic opacity-70">Good food. Great vibes. Better conversations.</p>
+    </div>
+  </div>
+
+  <main>
+    <!-- ═══════════════ HOME ═══════════════ -->
+    <div class="route" data-route="home">
+      <section id="home" class="relative overflow-hidden px-4 pb-16 pt-[104px] sm:px-6 lg:px-10 lg:min-h-[100svh] lg:pb-12 lg:pt-[96px]">
+        <!-- backdrop shapes -->
+        <div aria-hidden="true" class="absolute -right-[20%] top-[-10%] h-[70vmax] w-[70vmax] rounded-full bg-white/50"></div>
+        <div aria-hidden="true" class="absolute -left-40 bottom-[-20%] h-[40vmax] w-[40vmax] rounded-full bg-sage/30"></div>
+        <!-- giant outlined name of the featured dish; changes with the showcase -->
+        <div id="hero-word" aria-hidden="true" class="hero-word"><span>Burger</span></div>
+        <!-- soft glow that follows the pointer (desktop) -->
+        <div id="hero-glow" aria-hidden="true" class="hero-glow"></div>
+
+        <div class="relative mx-auto grid max-w-[1280px] items-center gap-10 lg:min-h-[calc(100svh-120px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
+          <div class="relative z-10 max-w-2xl lg:max-w-none">
+            <h1 class="h-display text-[clamp(2.5rem,11vw,4rem)] text-espresso lg:text-[clamp(2.75rem,3.9vw,4.25rem)]">
+              <span class="block" aria-label="GOOD FOOD."><span aria-hidden="true" class="split-word inline-block overflow-hidden pb-[0.08em] align-bottom"><span class="inline-block" style="--d:.35s">GOOD&nbsp;</span></span><span aria-hidden="true" class="split-word inline-block overflow-hidden pb-[0.08em] align-bottom"><span class="inline-block" style="--d:.43s">FOOD.&nbsp;</span></span></span>
+              <span class="block text-cherry"><span class="hero-ul-host" aria-label="GREAT GOSSIP."><span aria-hidden="true" class="split-word inline-block overflow-hidden pb-[0.08em] align-bottom"><span class="inline-block" style="--d:.55s">GREAT&nbsp;</span></span><span aria-hidden="true" class="split-word inline-block overflow-hidden pb-[0.08em] align-bottom"><span class="inline-block" style="--d:.63s">GOSSIP.&nbsp;</span></span><svg class="hero-ul" aria-hidden="true" viewBox="0 0 300 24" preserveAspectRatio="none"><path d="M4 15 C 60 5, 110 21, 160 12 S 250 4, 296 13" /></svg></span></span>
+            </h1>
+            <p class="hero-fade lead mt-4 max-w-[38ch] lg:mt-4" style="--d:.9s">
+              Your favourite spot for delicious bites, refreshing drinks and unforgettable conversations.
+            </p>
+
+            <div class="hero-fade mt-6 flex flex-wrap gap-3" style="--d:1.05s">
+              <button type="button" data-magnetic data-go="menu.html" class="btn btn-secondary group">Explore the menu <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-[18px] w-[18px] transition-transform group-hover:translate-x-1" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+            </div>
+          </div>
+
+          <!-- featured food: real cut-outs popping out of a showcase card -->
+          <div id="ff-stage" class="relative mx-auto mb-20 aspect-square w-full max-w-[min(92vw,640px)] lg:mb-0 lg:aspect-[13/10] lg:w-[min(100%,calc((100svh-110px)*1.3))] lg:max-w-none"></div>
+        </div>
+      </section>
+
+      <!-- Category marquee -->
+      <div aria-hidden="true" class="overflow-hidden py-4">
+        <div class="relative -mx-4 -rotate-2 overflow-hidden bg-espresso py-5 text-cream">
+          <div id="marquee" class="marquee flex w-max gap-10 whitespace-nowrap"></div>
+        </div>
+      </div>
+
+      <!-- Signature showcase -->
+      <section id="signature" aria-roledescription="carousel" aria-labelledby="signature-h" class="relative isolate flex flex-col overflow-hidden lg:min-h-[min(100svh,960px)]" style="background-color:#FFF0DA">
+        <!-- Organic white shapes -->
+        <svg aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path d="M0 0 H40 C30 22 30 46 44 62 C58 78 80 84 100 80 V100 H0 Z" fill="#fff" fill-opacity="0.92" />
+          <path d="M0 100 V70 C14 78 22 92 40 100 Z" fill="#DCDDBD" fill-opacity="0.55" />
+          <path d="M72 0 C76 10 88 16 100 14 V0 Z" fill="#fff" fill-opacity="0.55" />
+        </svg>
+        <div aria-hidden="true" class="pointer-events-none absolute -z-10 hidden h-[46vmax] w-[46vmax] rounded-full opacity-[0.10] blur-3xl lg:block" style="background-color:#942D43;right:6%;top:18%"></div>
+
+        <div class="relative mx-auto flex w-full max-w-[1360px] flex-1 flex-col px-4 pb-12 pt-16 sm:px-6 md:pt-20 lg:px-10 lg:pb-16">
+          <!-- Collection tabs -->
+          <div class="sig-in flex items-center justify-between gap-4" style="--sy:-10px;--sd:0s">
+            <p id="signature-h" class="hidden items-center gap-2 text-[11px] font-bold uppercase tracking-[0.24em] sm:flex" style="color:#38231F99">
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="h-2.5 w-2.5" style="color:#942D43" fill="currentColor"><path d="M12 0c.6 6.2 5.8 11.4 12 12-6.2.6-11.4 5.8-12 12-.6-6.2-5.8-11.4-12-12C6.2 11.4 11.4 6.2 12 0z" /></svg>
+              The Gossip Hub signatures
+            </p>
+            <div id="sig-tabs" role="tablist" aria-label="Collections" class="no-scrollbar relative -mx-1 flex gap-1 overflow-x-auto px-1 sm:mx-0 lg:mr-[8%]"></div>
+          </div>
+
+          <div class="grid flex-1 items-center gap-6 pt-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:gap-6 lg:pt-0">
+            <!-- Left: product information -->
+            <div class="sig-in relative z-[3] order-1" style="--sy:30px;--sd:.1s" aria-live="polite">
+              <div id="sig-info"></div>
+              <div class="mt-8 flex flex-wrap items-center gap-3">
+                <button id="sig-add" type="button" class="group relative inline-flex h-14 flex-1 items-center justify-center gap-2.5 overflow-hidden rounded-full px-8 font-bold transition-[transform,box-shadow] hover:-translate-y-0.5 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none" style="background-color:#942D43;color:#FFF0DA;box-shadow:0 18px 32px -14px #942D43">
+                  <!-- Shine sweep on hover -->
+                  <span aria-hidden="true" class="absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-white/20 transition-transform duration-700 group-hover:translate-x-[420%]"></span>
+                  <span id="sig-add-label" class="relative inline-flex items-center gap-2.5"></span>
+                </button>
+                <div class="flex gap-2">
+                  <button id="sig-prev" type="button" aria-label="Previous dish" class="group grid h-12 w-12 place-items-center rounded-full bg-white transition hover:-translate-y-0.5 active:scale-95" style="color:#38231F;box-shadow:0 8px 18px -10px #38231F80, inset 0 0 0 1px #38231F14"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-[18px] w-[18px] transition-transform duration-300 group-hover:-translate-x-0.5" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+                  <button id="sig-next" type="button" aria-label="Next dish" class="group grid h-12 w-12 place-items-center rounded-full bg-white transition hover:-translate-y-0.5 active:scale-95" style="color:#38231F;box-shadow:0 8px 18px -10px #38231F80, inset 0 0 0 1px #38231F14"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-[18px] w-[18px] transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: the orbit -->
+            <div class="sig-in sig-stage-in relative order-2 mx-auto w-full max-w-[640px] lg:max-w-[760px]" style="--sd:.15s">
+              <div id="sig-stage" class="relative w-full" style="aspect-ratio:100 / 84"></div>
+              <p class="mt-1 text-center text-xs font-semibold lg:hidden" style="color:#38231F80">Tap a dish or swipe the plate</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════ GUEST NOTES / REVIEWS ═══════════════ -->
+      <section id="reviews" aria-labelledby="reviews-title" class="gh-reviews">
+        <div class="gh-reviews__inner">
+          <div class="gh-reviews__heading" data-fadeup>
+            <p class="gh-eyebrow"><span aria-hidden="true">✳</span> The good word</p>
+            <h2 id="reviews-title">A little love from<br><em>our people.</em></h2>
+            <p class="gh-reviews__intro">The best part of a café is the stories made around the table. Leave us a note about yours.</p>
+          </div>
+
+          <div class="gh-reviews__layout">
+            <div class="gh-review-list" id="gh-review-list" aria-live="polite">
+              <article class="gh-review-card gh-review-card--featured" data-fadeup>
+                <div class="gh-review-card__top"><span class="gh-review-stars" aria-label="5 out of 5 stars">★★★★★</span><span class="gh-review-tag">A guest note</span></div>
+                <p class="gh-review-quote">“Good food, a cosy corner, and conversations that last longer than planned.”</p>
+                <p class="gh-review-author">A café kind of day <span>· Guest</span></p>
+              </article>
+              <article class="gh-review-card" data-fadeup>
+                <div class="gh-review-card__top"><span class="gh-review-stars" aria-label="5 out of 5 stars">★★★★★</span><span class="gh-review-tag">A guest note</span></div>
+                <p class="gh-review-quote">“The kind of place you come for a snack and end up staying for the vibe.”</p>
+                <p class="gh-review-author">One more bite <span>· Guest</span></p>
+              </article>
+              <p class="gh-review-preview-note">Preview copy — replace these notes with real customer feedback before publishing.</p>
+            </div>
+
+            <form class="gh-review-form" id="gh-review-form">
+              <div class="gh-review-form__heading">
+                <span class="gh-review-form__icon" aria-hidden="true">✎</span>
+                <div><p class="gh-eyebrow">Your turn</p><h3>Drop us a note.</h3></div>
+              </div>
+              <label class="gh-field-label" for="gh-review-name">Your name</label>
+              <input class="gh-field" id="gh-review-name" name="name" type="text" maxlength="40" placeholder="What should we call you?" required />
+              <fieldset class="gh-rating-field">
+                <legend class="gh-field-label">Your rating</legend>
+                <div class="gh-rating" role="radiogroup" aria-label="Choose a rating">
+                  <button type="button" class="gh-rating__star is-selected" data-rating="1" aria-label="1 star" aria-checked="false" role="radio">★</button>
+                  <button type="button" class="gh-rating__star is-selected" data-rating="2" aria-label="2 stars" aria-checked="false" role="radio">★</button>
+                  <button type="button" class="gh-rating__star is-selected" data-rating="3" aria-label="3 stars" aria-checked="false" role="radio">★</button>
+                  <button type="button" class="gh-rating__star is-selected" data-rating="4" aria-label="4 stars" aria-checked="false" role="radio">★</button>
+                  <button type="button" class="gh-rating__star is-selected" data-rating="5" aria-label="5 stars" aria-checked="true" role="radio">★</button>
+                </div>
+              </fieldset>
+              <label class="gh-field-label" for="gh-review-message">Your experience</label>
+              <textarea class="gh-field gh-field--textarea" id="gh-review-message" name="message" rows="4" maxlength="300" placeholder="Tell us what made your visit special..." required></textarea>
+              <button class="gh-review-submit" type="submit">Post your note <span aria-hidden="true">↗</span></button>
+              <p class="gh-review-form__fineprint">This demo saves notes in this browser only. Connect a backend to collect reviews from all visitors.</p>
+              <p class="gh-review-status" id="gh-review-status" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+
+          <section class="gh-game" id="coffee-game" aria-labelledby="gh-game-title">
+            <div class="gh-game__copy">
+              <p class="gh-eyebrow"><span aria-hidden="true">✳</span> A little café challenge</p>
+              <h3 id="gh-game-title">Got a minute?<br><em>Catch your coffee.</em></h3>
+              <p>Catch as many falling coffee beans as you can in 30 seconds. No review needed — just play!</p>
+            </div>
+            <div class="gh-game__panel">
+              <div class="gh-game__topline"><span>☕ THE COFFEE CATCH</span><div class="gh-game__stats"><span>Score <b id="gh-game-score">0</b></span><span>Time <b id="gh-game-time">30</b>s</span></div></div>
+              <div class="gh-game__arena" id="gh-game-arena" tabindex="0" role="application" aria-label="Coffee catching game. Move the cup with your mouse, finger, or arrow keys.">
+                <div class="gh-game__start" id="gh-game-overlay"><span class="gh-game__big-cup" aria-hidden="true">☕</span><h4 id="gh-game-message">Ready for a coffee break?</h4><p id="gh-game-instructions">Move your cup to catch the falling beans.</p><button class="gh-game__button" id="gh-game-start" type="button">Start game <span aria-hidden="true">↗</span></button></div>
+                <div class="gh-game__player" id="gh-game-player" aria-hidden="true"><img src="images/game/cherry-cup.png" alt="" draggable="false"></div>
+              </div>
+              <div class="gh-game__bottomline"><span>← → Arrow keys</span><span>Drag or move on the game area</span><span>30 seconds · Have fun!</span></div>
+              <p class="gh-game__status" id="gh-game-status" role="status" aria-live="polite">Ready when you are.</p>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ═══════════════ FOOTER ═══════════════ -->
+  <footer id="site-footer" class="relative overflow-hidden px-4 pb-6 pt-12 sm:px-6 md:pt-14" style="background-color:#38231F;color:#FFF0DA">
+    <!-- Decorative shapes -->
+    <div aria-hidden="true" class="pointer-events-none absolute inset-0">
+      <div class="absolute -left-32 -top-32 h-80 w-80 rounded-full opacity-[0.18] blur-3xl" style="background-color:#942D43"></div>
+      <div class="absolute -bottom-40 -right-24 h-96 w-96 rounded-full opacity-[0.14] blur-3xl" style="background-color:#942D43"></div>
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="absolute left-[8%] top-10 h-3 w-3 opacity-40" style="color:#FFF0DA;top:0.75rem" fill="currentColor"><path d="M12 0c.6 6.2 5.8 11.4 12 12-6.2.6-11.4 5.8-12 12-.6-6.2-5.8-11.4-12-12C6.2 11.4 11.4 6.2 12 0z" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="absolute right-[12%] top-16 h-4 w-4" style="color:#942D43;top:1.25rem" fill="currentColor"><path d="M12 0c.6 6.2 5.8 11.4 12 12-6.2.6-11.4 5.8-12 12-.6-6.2-5.8-11.4-12-12C6.2 11.4 11.4 6.2 12 0z" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="absolute bottom-20 left-[40%] hidden h-2.5 w-2.5 opacity-30 md:block" style="color:#FFF0DA;top:0.75rem;bottom:auto" fill="currentColor"><path d="M12 0c.6 6.2 5.8 11.4 12 12-6.2.6-11.4 5.8-12 12-.6-6.2-5.8-11.4-12-12C6.2 11.4 11.4 6.2 12 0z" /></svg>
+    </div>
+
+    <div class="wrap relative">
+      <div class="grid items-center gap-10 md:grid-cols-[1.5fr_1fr] md:gap-10 lg:gap-14">
+        <!-- Centre: brand statement -->
+        <div data-fadeup class="text-center">
+          <p class="sr-only">The Gossip Hub</p>
+          <div aria-hidden="true">
+            <div class="flex items-center justify-center gap-3">
+              <span class="h-px w-10 sm:w-16" style="background:linear-gradient(90deg, transparent, #942D43)"></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="h-2.5 w-2.5" style="color:#942D43" fill="currentColor"><path d="M12 0c.6 6.2 5.8 11.4 12 12-6.2.6-11.4 5.8-12 12-.6-6.2-5.8-11.4-12-12C6.2 11.4 11.4 6.2 12 0z" /></svg>
+              <span class="font-serif text-xl italic tracking-wide sm:text-2xl">The</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="h-2.5 w-2.5" style="color:#942D43" fill="currentColor"><path d="M12 0c.6 6.2 5.8 11.4 12 12-6.2.6-11.4 5.8-12 12-.6-6.2-5.8-11.4-12-12C6.2 11.4 11.4 6.2 12 0z" /></svg>
+              <span class="h-px w-10 sm:w-16" style="background:linear-gradient(270deg, transparent, #942D43)"></span>
+            </div>
+            <p class="mt-2 flex flex-wrap items-center justify-center gap-x-[0.28em] font-display text-[clamp(2.75rem,13vw,4.5rem)] uppercase leading-[0.9] md:text-[clamp(3.25rem,6.4vw,5.75rem)]">
+              <span>Gossip</span>
+              <span>Hub</span>
+            </p>
+            <div class="mt-4 flex items-center justify-center gap-2">
+              <span class="h-[3px] w-8 rounded-full" style="background-color:#942D43"></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="h-2 w-2 opacity-60" fill="currentColor"><path d="M12 0c.6 6.2 5.8 11.4 12 12-6.2.6-11.4 5.8-12 12-.6-6.2-5.8-11.4-12-12C6.2 11.4 11.4 6.2 12 0z" /></svg>
+              <span class="h-[3px] w-8 rounded-full" style="background-color:#942D43"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: visit & follow -->
+        <div data-fadeup data-delay="0.15" class="md:border-l md:border-[#FFF0DA]/15 md:pl-10 lg:pl-14">
+          <p class="text-center text-xs font-bold uppercase tracking-[0.22em] opacity-55 md:text-left">Visit &amp; follow</p>
+          <ul id="footer-details" class="mx-auto mt-3 grid max-w-sm gap-0.5 sm:max-w-xl sm:grid-cols-2 md:max-w-sm md:grid-cols-1 md:mx-0"></ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom mt-10 flex flex-col items-center gap-2 pt-5 text-center text-sm sm:flex-row sm:justify-between sm:text-left" style="border-top:1px solid #FFF0DA1a">
+        <p class="opacity-55">© <span id="year">2026</span> Gossip Hub. All rights reserved.</p>
+        <p class="inline-flex items-center gap-2 font-serif italic opacity-80">
+          Made with love &amp; a little gossip
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="h-2.5 w-2.5" style="color:#942D43" fill="currentColor"><path d="M12 0c.6 6.2 5.8 11.4 12 12-6.2.6-11.4 5.8-12 12-.6-6.2-5.8-11.4-12-12C6.2 11.4 11.4 6.2 12 0z" /></svg>
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Overlays: filled in by script.js -->
+  <div id="product-panel"></div>
+  <div id="cart-drawer"></div>
+  <div id="toast-root" class="pointer-events-none fixed inset-x-0 top-[84px] z-[95] sm:bottom-5 sm:top-auto flex justify-center px-4" aria-live="polite"></div>
+
+  <!-- Fallback: agar script.js fail bhi ho to intro na atke -->
+  <script>
+  setTimeout(function() {
+    var intro = document.getElementById('gh-intro');
+    if (intro) {
+      intro.style.transition = 'opacity 0.5s';
+      intro.style.opacity = '0';
+      setTimeout(function() { intro.remove(); }, 500);
+    }
+    document.documentElement.style.overflow = '';
+  }, 4000);
+  document.getElementById('intro-skip')?.addEventListener('click', function() {
+    var intro = document.getElementById('gh-intro');
+    if (intro) intro.remove();
+    document.documentElement.style.overflow = '';
+  });
+  </script>
+</body>
+</html>
