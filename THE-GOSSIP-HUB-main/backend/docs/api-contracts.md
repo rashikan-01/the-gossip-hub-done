@@ -1,0 +1,72 @@
+# Gossip Hub API
+
+Base URL (local): `http://localhost:5000/api`
+Logged in requests send the header: `Authorization: Bearer <token>`
+Errors always look like: `{ "message": "what went wrong" }`
+
+## Customer login (phone + PIN)
+| Method | Route | Body | Notes |
+|---|---|---|---|
+| POST | /auth/register | `{ name, phone, pin }` | pin is 4 to 6 digits. Returns `{ token, customer }` |
+| POST | /auth/login | `{ phone, pin }` | 5 wrong tries locks the account for 15 minutes |
+| GET | /auth/me | | customer token |
+
+## Menu
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| GET | /menu | public | filters: `?category=Burgers&available=true&foodType=veg` |
+| GET | /menu/categories | public | list of category names |
+| GET | /menu/:id | public | |
+| POST | /menu | staff | `{ name, category, foodType, description, image, variants:[{label, price}], available }` |
+| PUT | /menu/:id | staff | same fields |
+| PATCH | /menu/:id/availability | staff | `{ available: false }` = sold out |
+| DELETE | /menu/:id | staff | |
+
+`foodType` is `veg`, `nonveg` or `both`. Items with more than one price use `variants` (Dry/Gravy, Veg/Non-Veg, Regular/With Ice Cream).
+
+## Orders (customer)
+| Method | Route | Body |
+|---|---|---|
+| POST | /orders | table order: `{ orderType:"dinein", tableNumber, items, note, paymentMethod }` or pre-order: `{ orderType:"preorder", pickupTime, items, ... }` |
+| GET | /orders/mine | my orders |
+| GET | /orders/mine/:id | one order |
+| POST | /orders/mine/:id/items | `{ items }` add items (only while status is `placed`) |
+| PUT | /orders/mine/:id/items | `{ items, note }` replace items (only while `placed`) |
+| PATCH | /orders/mine/:id/cancel | only while `placed` |
+| POST | /orders/mine/:id/reorder | `{ orderType, tableNumber or pickupTime }` one tap reorder, returns `{ order, skipped }` |
+
+Each item: `{ menuItemId, variantLabel, quantity, note }`. `note` is the customisation like "no onion, extra spicy". `paymentMethod` is `counter` or `upi`. Prices are always taken from the menu on the server.
+
+## Orders (staff)
+| Method | Route | Body |
+|---|---|---|
+| GET | /orders | `?status=placed,preparing&orderType=preorder&date=2026-12-17` (preorders come sorted by pickup time) |
+| PATCH | /orders/:id/status | `{ status, paymentMethod? }` |
+
+Status flow: `placed -> preparing -> served -> paid`. `placed` and `preparing` can also go to `cancelled`.
+Moving to `paid` adds a loyalty stamp automatically (one per paid order, max one per day).
+
+## Favourites (customer)
+| Method | Route |
+|---|---|
+| GET | /customers/me/favourites |
+| POST | /customers/me/favourites/:menuItemId |
+| DELETE | /customers/me/favourites/:menuItemId |
+
+## Ratings
+| Method | Route | Body |
+|---|---|---|
+| POST | /ratings | customer: `{ orderId, foodRating, musicRating, interiorRating, comment, itemRatings:[{menuItemId, rating}] }` (1 to 5, only for paid orders, one per order) |
+| GET | /ratings | staff: `?page=1&limit=20` |
+
+## Loyalty pass (6 slots)
+| Method | Route | Body |
+|---|---|---|
+| GET | /loyalty/me | customer: `{ slots, stamps, rewardsAvailable }` |
+| GET | /loyalty/customer/:phone | staff: check a customer at the counter |
+| POST | /loyalty/redeem | staff: `{ phone }` gives one reward |
+
+## Staff login
+| Method | Route | Body |
+|---|---|---|
+| POST | /staff/login | `{ username, password }` returns `{ token, staff }` |
