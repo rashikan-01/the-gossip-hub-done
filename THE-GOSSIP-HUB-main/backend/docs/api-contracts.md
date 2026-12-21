@@ -43,6 +43,21 @@ Each item: `{ menuItemId, variantLabel, quantity, note }`. `note` is the customi
 - **Pre-orders:** unchanged, no `tableToken` needed.
 - **Generate a table link:** `node --env-file=.env scripts/tableLink.js 7 https://example.com/menu` (preserves existing query params and sets `tableToken`).
 
+### Generate a printable table QR code
+
+Run these commands in PowerShell:
+
+```powershell
+$link = node --env-file=.env scripts/tableLink.js 7 https://example.com/menu
+$image = Join-Path $env:TEMP "gossip-hub-table-7.png"
+.\node_modules\.bin\qrcode.cmd --output "$image" --width 512 "$link"
+Invoke-Item $image
+```
+
+Replace the table number and menu URL as needed.
+Use the final deployment's QR secret when creating printable codes for the cafe.
+Generated images should not be committed to the repository.
+
 ## Orders (staff)
 | Method | Route | Body |
 |---|---|---|
