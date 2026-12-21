@@ -1,0 +1,674 @@
+/* ═══════════════ STAFF: staff-login.html + admin.html ═══════════════
+   Staff sessions use their own token (role "staff" in the JWT), separate from customers.
+   Every request is authorised by the backend's requireStaff middleware; the checks here
+   only decide what to show. */
+(() => {
+"use strict";
+
+const API = window.GossipAPI;
+if (!API) return;
+
+/* ─────────── helpers ─────────── */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const rupee = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+const shortId = (id) => String(id).slice(-6).toUpperCase();
+const pad = (n) => String(n).padStart(2, "0");
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fmtTime = (d) => new Date(d).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+const fmtDateTime = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+function ago(d) {
+  const m = Math.round((Date.now() - new Date(d).getTime()) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h} h ago` : fmtDateTime(d);
+}
+
+const STATUS = {
+  placed: "Placed",
+  preparing: "Preparing",
+  served: "Served",
+  paid: "Paid",
+  cancelled: "Cancelled",
+};
+const NEXT = {
+  placed: { to: "preparing", label: "Start preparing" },
+  preparing: { to: "served", label: "Mark served" },
+  served: { to: "paid", label: "Mark paid" },
+};
+const badge = (s) => `<span class="status-badge status-${esc(s)}">${esc(STATUS[s] || s)}</span>`;
+
+function flash(msg, type = "ok") {
+  const root = $("#toast-root");
+  const el = document.createElement("div");
+  el.className = `gh-flash gh-flash--${type}`;
+  el.setAttribute("role", type === "error" ? "alert" : "status");
+  el.textContent = msg;
+  root.appendChild(el);
+  const t = type === "error" ? 5200 : 3000;
+  setTimeout(() => el.classList.add("is-out"), t);
+  setTimeout(() => el.remove(), t + 400);
+}
+
+function setBusy(btn, busy, text) {
+  if (!btn) return;
+  if (busy) {
+    btn.dataset.label = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner spinner--sm" aria-hidden="true"></span>${esc(text || "Saving…")}`;
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.label) btn.innerHTML = btn.dataset.label;
+  }
+}
+
+const stateBox = (msg, { spinner = false, action = "", tone = "" } = {}) =>
+  `<div class="state-box ${tone ? `state-box--${tone}` : ""}">${spinner ? '<span class="spinner" aria-hidden="true"></span>' : ""}<p>${msg}</p>${action}</div>`;
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pin-toggle]");
+  if (!b) return;
+  const input = document.getElementById(b.getAttribute("aria-controls"));
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  b.textContent = show ? "Hide" : "Show";
+  b.setAttribute("aria-pressed", String(show));
+  b.setAttribute("aria-label", show ? "Hide password" : "Show password");
+});
+
+/** A confirmation dialog that returns a Promise<boolean>. */
+function confirmDialog(title, message, okLabel = "Confirm", danger = false) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement("dialog");
+    dlg.className = "gh-dialog";
+    dlg.innerHTML = `
+      <form method="dialog" class="gh-dialog__form">
+        <h2 class="card-title">${esc(title)}</h2>
+        <p class="muted">${message}</p>
+        <div class="gh-dialog__actions">
+          <button value="no" class="btn btn-secondary">Keep it</button>
+          <button value="yes" class="btn ${danger ? "btn-danger" : "btn-primary"}">${esc(okLabel)}</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener("close", () => { resolve(dlg.returnValue === "yes"); dlg.remove(); });
+    dlg.showModal();
+    $('button[value="no"]', dlg).focus();
+  });
+}
+
+/* ═══════════════ STAFF LOGIN ═══════════════ */
+const loginForm = $("#staff-login-form");
+if (loginForm) {
+  const next = (() => {
+    const v = new URLSearchParams(location.search).get("next");
+    return v && /^admin\.html(#[a-z]+)?$/.test(v) ? v : "admin.html";
+  })();
+  if (API.isStaff()) location.replace(next);
+  const msg = new URLSearchParams(location.search).get("msg");
+  if (msg === "expired") flash("Your session has ended. Please log in again.", "error");
+  if (msg === "loggedout") flash("You've been logged out.");
+
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = loginForm;
+    const username = f.username.value.trim();
+    const password = f.password.value;
+    const errors = {};
+    if (!username) errors.username = "Enter your username";
+    if (!password) errors.password = "Enter your password";
+    $$("[data-error-for]", f).forEach((el) => {
+      el.textContent = errors[el.dataset.errorFor] || "";
+      f[el.dataset.errorFor].setAttribute("aria-invalid", errors[el.dataset.errorFor] ? "true" : "false");
+    });
+    const alertEl = $(".form-alert", f);
+    alertEl.hidden = true;
+    if (Object.keys(errors).length) return f[Object.keys(errors)[0]].focus();
+    const btn = $('button[type="submit"]', f);
+    setBusy(btn, true, "Logging in…");
+    try {
+      await API.staffLogin(username, password);
+      location.replace(next);
+    } catch (err) {
+      setBusy(btn, false);
+      alertEl.hidden = false;
+      alertEl.textContent = err.message;
+      f.password.value = "";
+      f.password.focus();
+    }
+  });
+  return;
+}
+
+/* ═══════════════ ADMIN APP (protected) ═══════════════ */
+const view = $("#adm-view");
+if (!view) return;
+
+const toLogin = (msg) => location.replace(`staff-login.html?next=${encodeURIComponent(`admin.html${location.hash}`)}${msg ? `&msg=${msg}` : ""}`);
+if (!API.isStaff()) return toLogin();
+const staff = API.staff() || {};
+// Role-based access: only accounts the backend issued a staff token to, with a known staff role.
+if (staff.role && !["owner", "staff"].includes(staff.role)) { API.staffLogout(); return toLogin(); }
+document.documentElement.classList.remove("adm-locked");
+window.addEventListener("gossip:expired", (e) => e.detail.kind === "staff" && toLogin("expired"));
+
+$("[data-staff-name]").textContent = staff.username || "Staff";
+$("[data-staff-role]").textContent = staff.role === "owner" ? "Owner" : "Staff";
+$("[data-staff-initial]").textContent = (staff.username || "S")[0].toUpperCase();
+
+/* ── sidebar ── */
+const sidebar = $("#adm-sidebar");
+const scrim = $(".adm-scrim");
+const burger = $("[data-open-nav]");
+function setNav(open) {
+  sidebar.classList.toggle("is-open", open);
+  scrim.hidden = !open;
+  burger.setAttribute("aria-expanded", String(open));
+}
+burger.addEventListener("click", () => setNav(!sidebar.classList.contains("is-open")));
+scrim.addEventListener("click", () => setNav(false));
+window.addEventListener("keydown", (e) => e.key === "Escape" && sidebar.classList.contains("is-open") && setNav(false));
+$("[data-logout]").addEventListener("click", () => {
+  API.staffLogout();
+  location.replace("staff-login.html?msg=loggedout");
+});
+
+/* ── views ── */
+const VIEWS = {
+  dashboard: { title: "Dashboard", render: dashboardView },
+  orders: { title: "Orders", render: ordersView },
+  menu: { title: "Menu management", render: menuView },
+};
+let current = null;
+let timer = 0;
+function route() {
+  const name = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "dashboard";
+  clearInterval(timer);
+  current = name;
+  $$("[data-view-link]").forEach((a) => {
+    const on = a.dataset.viewLink === name;
+    a.classList.toggle("is-active", on);
+    on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  });
+  $("#adm-title").textContent = VIEWS[name].title;
+  document.title = `${VIEWS[name].title} · Gossip Hub Staff`;
+  setNav(false);
+  view.innerHTML = stateBox("Loading…", { spinner: true });
+  VIEWS[name].render();
+}
+window.addEventListener("hashchange", route);
+$("[data-refresh]").addEventListener("click", () => VIEWS[current] && VIEWS[current].refresh && VIEWS[current].refresh());
+/** Polls while the view is open, the tab is visible and no dialog is open. */
+function poll(fn, ms) {
+  clearInterval(timer);
+  timer = setInterval(() => { if (document.visibilityState === "visible" && !$("dialog[open]")) fn(); }, ms);
+}
+
+/** Sidebar badge: number of orders still open (placed + preparing + served). */
+async function updateActiveBadge() {
+  try {
+    const list = await API.staffOrders({ status: "placed,preparing,served", limit: 200 });
+    const b = $("[data-active-count]");
+    b.hidden = !list.length;
+    b.textContent = list.length >= 200 ? "200+" : list.length;
+  } catch {}
+}
+
+/* ─────────── shared order card ─────────── */
+function orderCard(o) {
+  const c = o.customer || {};
+  const next = NEXT[o.status];
+  const n = o.items.reduce((s, i) => s + i.quantity, 0);
+  const where = o.orderType === "dinein"
+    ? `<span class="adm-type adm-type--dinein">Dine-in</span><strong>Table ${esc(o.tableNumber)}</strong>`
+    : `<span class="adm-type adm-type--preorder">Pickup</span><strong>${esc(fmtDateTime(o.pickupTime))}</strong>`;
+  return `
+    <article class="adm-order" data-order="${esc(o._id)}">
+      <header class="adm-order__head">
+        <div>
+          <p class="adm-order__id">#${shortId(o._id)} <span class="muted">· ${esc(ago(o.createdAt))}</span></p>
+          <p class="adm-order__where">${where}</p>
+        </div>
+        ${badge(o.status)}
+      </header>
+      <p class="adm-order__cust">${esc(c.name || "Customer")}${c.phone ? ` · <a href="tel:+91${esc(c.phone)}">${esc(c.phone)}</a>` : ""}</p>
+      <ul class="adm-order__items">
+        ${o.items.map((i) => `
+          <li>
+            <span class="adm-qty">${i.quantity}×</span>
+            <span>${esc(i.name)}${i.variantLabel && i.variantLabel !== "Regular" ? ` <span class="tag">${esc(i.variantLabel)}</span>` : ""}${i.note ? `<span class="adm-note">“${esc(i.note)}”</span>` : ""}</span>
+            <span class="adm-money">${rupee(i.price * i.quantity)}<span class="muted small"> (${rupee(i.price)} ea)</span></span>
+          </li>`).join("")}
+      </ul>
+      ${o.note ? `<p class="order-note"><strong>Note:</strong> ${esc(o.note)}</p>` : ""}
+      <div class="adm-order__total"><span class="muted">${n} item${n === 1 ? "" : "s"} · ${o.paymentMethod === "upi" ? "UPI" : "Counter"}</span><strong>${rupee(o.total)}</strong></div>
+      ${next || ["placed", "preparing"].includes(o.status) ? `
+        <div class="adm-order__actions">
+          ${o.status === "served" ? `
+            <label class="adm-pay"><span class="sr-only">Payment method</span>
+              <select data-pay>
+                <option value="counter" ${o.paymentMethod === "counter" ? "selected" : ""}>Cash / card at counter</option>
+                <option value="upi" ${o.paymentMethod === "upi" ? "selected" : ""}>UPI</option>
+              </select>
+            </label>` : ""}
+          ${["placed", "preparing"].includes(o.status) ? `<button type="button" class="btn btn-secondary btn-sm" data-status="cancelled">Cancel</button>` : ""}
+          ${next ? `<button type="button" class="btn btn-primary btn-sm" data-status="${next.to}">${next.label} →</button>` : ""}
+        </div>` : ""}
+    </article>`;
+}
+
+/** Status buttons on order cards (dashboard + orders view). */
+async function onOrderAction(e, after) {
+  const b = e.target.closest("[data-status]");
+  if (!b) return;
+  const card = b.closest("[data-order]");
+  const id = card.dataset.order;
+  const status = b.dataset.status;
+  if (status === "cancelled") {
+    const ok = await confirmDialog("Cancel this order?", `Order #${shortId(id)} will be cancelled. This can't be undone.`, "Cancel order", true);
+    if (!ok) return;
+  }
+  const paySel = $("[data-pay]", card);
+  $$("button", card).forEach((x) => (x.disabled = true));
+  setBusy(b, true, "Updating…");
+  try {
+    const { order, loyalty } = await API.updateOrderStatus(id, status, status === "paid" && paySel ? paySel.value : undefined);
+    let msg = `Order #${shortId(order._id)} → ${STATUS[order.status]}`;
+    if (loyalty) msg += loyalty.stampAdded ? ` · loyalty stamp added${loyalty.rewardEarned ? " — reward earned!" : ` (${loyalty.stamps}/${loyalty.slots})`}` : loyalty.reason ? ` · no stamp: ${loyalty.reason}` : "";
+    flash(msg);
+  } catch (err) {
+    flash(err.message, "error");
+  }
+  after();
+  updateActiveBadge();
+}
+
+/* ═══════════════ A. DASHBOARD ═══════════════ */
+function dashboardView() {
+  let date = todayStr();
+  const STATS = [
+    { key: "total", label: "Total orders" },
+    { key: "placed", label: "Pending (placed)" },
+    { key: "preparing", label: "Preparing" },
+    { key: "served", label: "Served" },
+    { key: "paid", label: "Paid" },
+  ];
+
+  let seq = 0;
+  async function load() {
+    const my = ++seq;
+    const params = date ? { date, limit: 200 } : { limit: 200 };
+    try {
+      // The API has no stats endpoint: count each status from the order list (max 200 per status).
+      const statuses = ["placed", "preparing", "served", "paid", "cancelled"];
+      const lists = await Promise.all(statuses.map((s) => API.staffOrders({ ...params, status: s })));
+      const by = Object.fromEntries(statuses.map((s, i) => [s, lists[i]]));
+      const capped = (arr) => arr.length >= 200;
+      const count = (arr) => `${arr.length}${capped(arr) ? "+" : ""}`;
+      const totalN = lists.reduce((s, l) => s + l.length, 0);
+      const revenue = by.paid.reduce((s, o) => s + o.total, 0);
+      const active = [...by.placed, ...by.preparing, ...by.served].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+      if (current !== "dashboard" || my !== seq) return;
+      view.innerHTML = `
+        <div class="adm-toolbar">
+          <div class="seg seg--sm adm-range" role="radiogroup" aria-label="Period">
+            <button type="button" role="radio" aria-checked="${date === todayStr()}" data-range="today">Today</button>
+            <button type="button" role="radio" aria-checked="${!date}" data-range="all">All time</button>
+          </div>
+          <label class="adm-date"><span class="sr-only">Pick a date</span><input type="date" value="${esc(date)}" max="${todayStr()}" data-date /></label>
+        </div>
+        <div class="adm-stats">
+          ${STATS.map((s) => `
+            <div class="adm-stat adm-stat--${s.key}">
+              <p class="adm-stat__label">${s.label}</p>
+              <p class="adm-stat__value">${s.key === "total" ? `${totalN}${lists.some(capped) ? "+" : ""}` : count(by[s.key])}</p>
+            </div>`).join("")}
+        </div>
+        <p class="muted small adm-stats-note">${date ? `Orders placed on ${new Date(`${date}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}` : "All orders"} · ${by.cancelled.length} cancelled · paid revenue ${rupee(revenue)}</p>
+        <section class="adm-panel" aria-labelledby="queue-h">
+          <div class="adm-panel__head">
+            <h2 id="queue-h" class="card-title">Kitchen queue</h2>
+            <a href="#orders" class="link-btn">All orders →</a>
+          </div>
+          ${active.length
+            ? `<div class="adm-orders-grid">${active.slice(0, 6).map(orderCard).join("")}</div>${active.length > 6 ? `<p class="muted small">+${active.length - 6} more in <a href="#orders" class="link-btn">Orders</a></p>` : ""}`
+            : stateBox("No orders waiting. 🎉")}
+        </section>`;
+    } catch (err) {
+      if (err.status === 401 || current !== "dashboard" || my !== seq) return;
+      view.innerHTML = stateBox(`Couldn't load the dashboard. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  view.onclick = (e) => {
+    if (e.target.closest("[data-retry]")) return load();
+    const r = e.target.closest("[data-range]");
+    if (r) { date = r.dataset.range === "today" ? todayStr() : ""; return load(); }
+    onOrderAction(e, load);
+  };
+  view.onchange = (e) => {
+    if (e.target.matches("[data-date]")) { date = e.target.value; load(); }
+  };
+  VIEWS.dashboard.refresh = load;
+  load();
+  poll(load, 30000);
+}
+
+/* ═══════════════ C. ORDERS ═══════════════ */
+function ordersView() {
+  const TABS = [
+    { key: "active", label: "Active", status: "placed,preparing,served" },
+    { key: "placed", label: "Placed", status: "placed" },
+    { key: "preparing", label: "Preparing", status: "preparing" },
+    { key: "served", label: "Served", status: "served" },
+    { key: "paid", label: "Paid", status: "paid" },
+    { key: "cancelled", label: "Cancelled", status: "cancelled" },
+    { key: "all", label: "All", status: "" },
+  ];
+  const f = { tab: "active", type: "", date: todayStr() };
+  let seq = 0; // only the newest request may draw the list (filters can change mid-request)
+
+  function shell() {
+    view.innerHTML = `
+      <div class="adm-toolbar">
+        <div class="adm-tabs no-scrollbar" role="tablist" aria-label="Order status">
+          ${TABS.map((t) => `<button type="button" role="tab" class="chip ${f.tab === t.key ? "is-on" : ""}" aria-selected="${f.tab === t.key}" data-tab="${t.key}">${t.label}</button>`).join("")}
+        </div>
+        <div class="adm-filters">
+          <label class="adm-select"><span class="sr-only">Order type</span>
+            <select data-type>
+              <option value="">All types</option>
+              <option value="dinein" ${f.type === "dinein" ? "selected" : ""}>Dine-in</option>
+              <option value="preorder" ${f.type === "preorder" ? "selected" : ""}>Pre-order / pickup</option>
+            </select>
+          </label>
+          <label class="adm-date"><span class="sr-only">Date placed</span><input type="date" value="${esc(f.date)}" max="${todayStr()}" data-date /></label>
+          ${f.date ? `<button type="button" class="link-btn" data-alldates>All dates</button>` : `<button type="button" class="link-btn" data-today>Today</button>`}
+        </div>
+      </div>
+      <div id="adm-order-list">${stateBox("Loading orders…", { spinner: true })}</div>`;
+  }
+
+  async function load() {
+    const my = ++seq;
+    const tab = TABS.find((t) => t.key === f.tab);
+    const list = () => (my === seq && current === "orders" ? $("#adm-order-list") : null);
+    try {
+      const orders = await API.staffOrders({ status: tab.status, orderType: f.type, date: f.date, limit: 200 });
+      const listEl = list();
+      if (!listEl) return;
+      const label = f.date ? `on ${new Date(`${f.date}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : "";
+      listEl.innerHTML = orders.length
+        ? `<p class="muted small adm-count">${orders.length}${orders.length >= 200 ? "+" : ""} order${orders.length === 1 ? "" : "s"} ${label} · updated ${fmtTime(new Date())}</p>
+           <div class="adm-orders-grid">${orders.map(orderCard).join("")}</div>`
+        : stateBox(`No ${tab.key === "all" ? "" : tab.label.toLowerCase() + " "}orders ${label}.`);
+    } catch (err) {
+      const listEl = list();
+      if (err.status !== 401 && listEl) listEl.innerHTML = stateBox(`Couldn't load orders. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  view.onclick = (e) => {
+    const t = e.target;
+    if (t.closest("[data-retry]")) return load();
+    const tb = t.closest("[data-tab]");
+    if (tb) { f.tab = tb.dataset.tab; shell(); return load(); }
+    if (t.closest("[data-alldates]")) { f.date = ""; shell(); return load(); }
+    if (t.closest("[data-today]")) { f.date = todayStr(); shell(); return load(); }
+    onOrderAction(e, load);
+  };
+  view.onchange = (e) => {
+    if (e.target.matches("[data-type]")) { f.type = e.target.value; load(); }
+    if (e.target.matches("[data-date]")) { f.date = e.target.value; shell(); load(); }
+  };
+  VIEWS.orders.refresh = load;
+  shell();
+  load();
+  poll(load, 20000);
+}
+
+/* ═══════════════ B. MENU MANAGEMENT ═══════════════ */
+function menuView() {
+  let items = [];
+  const f = { q: "", cat: "", avail: "" };
+
+  async function load() {
+    try {
+      items = await API.getMenu();
+      if (current === "menu") render();
+    } catch (err) {
+      view.innerHTML = stateBox(`Couldn't load the menu. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  const categories = () => [...new Set(items.map((i) => i.category))].sort((a, b) => a.localeCompare(b));
+  const filtered = () => items.filter((i) =>
+    (!f.cat || i.category === f.cat) &&
+    (!f.avail || String(i.available) === f.avail) &&
+    (!f.q || `${i.name} ${i.category} ${i.description || ""}`.toLowerCase().includes(f.q)));
+  const prices = (i) => i.variants.map((v) => `${i.variants.length > 1 ? `${esc(v.label)} ` : ""}<strong>${rupee(v.price)}</strong>`).join(" · ");
+  const foodDot = (t) => `<span class="food-dot food-dot--${t === "nonveg" ? "nonveg" : t === "both" ? "both" : "veg"}" title="${t}"></span>`;
+
+  function rowsHtml() {
+    const list = filtered();
+    if (!items.length) return stateBox("No menu items yet. Add your first dish.", { action: '<button type="button" class="btn btn-primary" data-add>Add item</button>' });
+    if (!list.length) return stateBox("No items match these filters.");
+    return `
+      <p class="muted small adm-count">${list.length} of ${items.length} items · ${items.filter((i) => !i.available).length} sold out</p>
+      <div class="adm-table" role="table" aria-label="Menu items">
+        <div class="adm-tr adm-tr--head" role="row">
+          <span role="columnheader">Item</span><span role="columnheader">Category</span><span role="columnheader">Price</span><span role="columnheader">Available</span><span role="columnheader"><span class="sr-only">Actions</span></span>
+        </div>
+        ${list.map((i) => `
+          <div class="adm-tr ${i.available ? "" : "is-off"}" role="row" data-id="${esc(i._id)}">
+            <span role="cell" class="adm-td-name">${foodDot(i.foodType)}<span><strong>${esc(i.name)}</strong>${i.description ? `<span class="muted small">${esc(i.description)}</span>` : ""}</span></span>
+            <span role="cell" class="adm-td-cat">${esc(i.category)}</span>
+            <span role="cell" class="adm-td-price">${prices(i)}</span>
+            <span role="cell" class="adm-td-avail">
+              <button type="button" role="switch" class="switch" aria-checked="${i.available}" aria-label="${esc(i.name)} available" data-toggle><span></span></button>
+              <span class="switch-label">${i.available ? "Available" : "Sold out"}</span>
+            </span>
+            <span role="cell" class="adm-td-act">
+              <button type="button" class="btn btn-secondary btn-sm" data-edit>Edit</button>
+              <button type="button" class="btn btn-sm btn-ghost-danger" data-delete aria-label="Delete ${esc(i.name)}">Delete</button>
+            </span>
+          </div>`).join("")}
+      </div>`;
+  }
+
+  function render() {
+    const focused = document.activeElement && document.activeElement.matches("[data-q]");
+    view.innerHTML = `
+      <div class="adm-toolbar">
+        <label class="ord-search adm-search"><span class="sr-only">Search items</span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" placeholder="Search items…" value="${esc(f.q)}" data-q /></label>
+        <div class="adm-filters">
+          <label class="adm-select"><span class="sr-only">Category</span>
+            <select data-cat><option value="">All categories</option>${categories().map((c) => `<option ${c === f.cat ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+          </label>
+          <label class="adm-select"><span class="sr-only">Availability</span>
+            <select data-avail>
+              <option value="">Any availability</option>
+              <option value="true" ${f.avail === "true" ? "selected" : ""}>Available</option>
+              <option value="false" ${f.avail === "false" ? "selected" : ""}>Sold out</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-primary btn-sm" data-add>+ Add item</button>
+        </div>
+      </div>
+      <div data-rows>${rowsHtml()}</div>`;
+    if (focused) { const q = $("[data-q]", view); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  }
+  const renderRows = () => { const r = $("[data-rows]", view); if (r) r.innerHTML = rowsHtml(); };
+
+  /* add / edit form */
+  function itemDialog(item) {
+    const isNew = !item;
+    const it = item || { name: "", category: f.cat || "", foodType: "veg", description: "", image: "", variants: [{ label: "Regular", price: "" }], available: true };
+    const dlg = document.createElement("dialog");
+    dlg.className = "gh-dialog gh-dialog--wide";
+    const variantRow = (v = { label: "", price: "" }) => `
+      <div class="adm-variant">
+        <input type="text" aria-label="Option name" placeholder="e.g. Regular, Large, Gravy" maxlength="40" value="${esc(v.label)}" data-v-label />
+        <span class="adm-variant__price"><span aria-hidden="true">₹</span><input type="number" aria-label="Price in rupees" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(v.price)}" data-v-price /></span>
+        <button type="button" class="adm-variant__rm" aria-label="Remove option" data-v-rm>×</button>
+      </div>`;
+    dlg.innerHTML = `
+      <form class="gh-dialog__form" novalidate>
+        <h2 class="card-title">${isNew ? "Add menu item" : "Edit item"}</h2>
+        <div class="field">
+          <label for="it-name">Name *</label>
+          <input id="it-name" name="name" maxlength="100" value="${esc(it.name)}" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="it-cat">Category *</label>
+            <input id="it-cat" name="category" list="it-cats" value="${esc(it.category)}" required />
+            <datalist id="it-cats">${categories().map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>
+          </div>
+          <div class="field">
+            <label for="it-type">Food type</label>
+            <select id="it-type" name="foodType">
+              <option value="veg" ${it.foodType === "veg" ? "selected" : ""}>Veg</option>
+              <option value="nonveg" ${it.foodType === "nonveg" ? "selected" : ""}>Non-veg</option>
+              <option value="both" ${it.foodType === "both" ? "selected" : ""}>Both (veg &amp; non-veg options)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="it-desc">Description</label>
+          <textarea id="it-desc" name="description" rows="2" maxlength="300">${esc(it.description || "")}</textarea>
+        </div>
+        <div class="field">
+          <label for="it-img">Image URL</label>
+          <input id="it-img" name="image" type="url" placeholder="https://…" value="${esc(it.image || "")}" />
+        </div>
+        <fieldset class="field">
+          <legend>Prices *</legend>
+          <div data-variants>${it.variants.map(variantRow).join("")}</div>
+          <button type="button" class="link-btn adm-add-variant" data-v-add>+ Add another option (size, veg/non-veg…)</button>
+        </fieldset>
+        <label class="adm-check"><input type="checkbox" name="available" ${it.available ? "checked" : ""} /> Available to order</label>
+        <p class="form-alert" role="alert" hidden></p>
+        <div class="gh-dialog__actions">
+          <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">${isNew ? "Add item" : "Save changes"}</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dlg);
+    const form = $("form", dlg);
+    const alertEl = $(".form-alert", form);
+    const syncRm = () => { const rows = $$(".adm-variant", form); rows.forEach((r) => ($("[data-v-rm]", r).hidden = rows.length === 1)); };
+    syncRm();
+    form.addEventListener("click", (e) => {
+      if (e.target.closest("[data-close]")) return dlg.close();
+      if (e.target.closest("[data-v-add]")) {
+        $("[data-variants]", form).insertAdjacentHTML("beforeend", variantRow());
+        syncRm();
+        $$("[data-v-label]", form).pop().focus();
+      }
+      const rm = e.target.closest("[data-v-rm]");
+      if (rm) { rm.closest(".adm-variant").remove(); syncRm(); }
+    });
+    dlg.addEventListener("close", () => dlg.remove());
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errs = [];
+      const name = form.name.value.trim();
+      const category = form.category.value.trim();
+      const image = form.image.value.trim();
+      if (!name) errs.push("Name is required.");
+      if (!category) errs.push("Category is required.");
+      if (image && !/^https?:\/\/\S+$/i.test(image)) errs.push("Image must be a full http(s) URL.");
+      const variants = $$(".adm-variant", form).map((r) => ({ label: $("[data-v-label]", r).value.trim(), price: $("[data-v-price]", r).value }));
+      const labels = new Set();
+      variants.forEach((v, i) => {
+        if (!v.label) { if (variants.length === 1) v.label = "Regular"; else errs.push(`Option ${i + 1} needs a name.`); }
+        if (v.price === "" || !(Number(v.price) >= 0)) errs.push(`Option ${i + 1} needs a valid price.`);
+        if (labels.has(v.label.toLowerCase())) errs.push(`Option "${v.label}" is listed twice.`);
+        labels.add(v.label.toLowerCase());
+      });
+      $$("input, textarea", form).forEach((el) => el.removeAttribute("aria-invalid"));
+      if (!name) form.name.setAttribute("aria-invalid", "true");
+      if (!category) form.category.setAttribute("aria-invalid", "true");
+      if (errs.length) { alertEl.hidden = false; alertEl.textContent = errs.join(" "); return; }
+      const body = {
+        name, category,
+        foodType: form.foodType.value,
+        description: form.description.value.trim(),
+        image,
+        variants: variants.map((v) => ({ label: v.label, price: Number(v.price) })),
+        available: form.available.checked,
+      };
+      const btn = $('button[type="submit"]', form);
+      setBusy(btn, true, "Saving…");
+      try {
+        const saved = isNew ? await API.createMenuItem(body) : await API.updateMenuItem(item._id, body);
+        items = isNew ? [...items, saved] : items.map((x) => (x._id === saved._id ? saved : x));
+        items.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+        dlg.close();
+        flash(isNew ? `${saved.name} added to the menu` : `${saved.name} updated`);
+        render();
+      } catch (err) {
+        setBusy(btn, false);
+        alertEl.hidden = false;
+        alertEl.textContent = err.status === 409 ? "An item with this name already exists in this category." : err.message;
+      }
+    });
+    dlg.showModal();
+    form.name.focus();
+  }
+
+  view.onclick = async (e) => {
+    const t = e.target;
+    if (t.closest("[data-retry]")) return load();
+    if (t.closest("[data-add]")) return itemDialog(null);
+    const row = t.closest("[data-id]");
+    if (!row) return;
+    const item = items.find((i) => i._id === row.dataset.id);
+    if (!item) return;
+    if (t.closest("[data-edit]")) return itemDialog(item);
+    const sw = t.closest("[data-toggle]");
+    if (sw) {
+      const want = !item.available;
+      sw.disabled = true;
+      sw.setAttribute("aria-checked", String(want)); // optimistic
+      try {
+        const saved = await API.setAvailability(item._id, want);
+        items = items.map((x) => (x._id === saved._id ? saved : x));
+        flash(`${saved.name} is now ${saved.available ? "available" : "sold out"}`);
+      } catch (err) {
+        flash(err.message, "error");
+      }
+      return renderRows();
+    }
+    if (t.closest("[data-delete]")) {
+      const ok = await confirmDialog("Delete item?", `<strong>${esc(item.name)}</strong> will be removed from the menu. Past orders keep their copy. To hide it for a while, mark it sold out instead.`, "Delete", true);
+      if (!ok) return;
+      try {
+        await API.deleteMenuItem(item._id);
+        items = items.filter((x) => x._id !== item._id);
+        flash(`${item.name} deleted`);
+      } catch (err) {
+        flash(err.message, "error");
+      }
+      render();
+    }
+  };
+  let qt = 0;
+  view.oninput = (e) => {
+    if (e.target.matches("[data-q]")) { clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value.trim().toLowerCase(); renderRows(); }, 120); }
+  };
+  view.onchange = (e) => {
+    if (e.target.matches("[data-cat]")) { f.cat = e.target.value; renderRows(); }
+    if (e.target.matches("[data-avail]")) { f.avail = e.target.value; renderRows(); }
+  };
+  VIEWS.menu.refresh = load;
+  load();
+}
+
+route();
+updateActiveBadge();
+setInterval(() => document.visibilityState === "visible" && updateActiveBadge(), 60000);
+})();

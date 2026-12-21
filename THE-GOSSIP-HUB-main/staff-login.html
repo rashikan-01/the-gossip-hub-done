@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#38231F" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Staff login · Gossip Hub Staff</title>
+  <link rel="icon" href="images/favicon.ico" />
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@600,700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&family=Playfair+Display:ital,wght@1,400..900&family=Poppins:wght@800&display=swap" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="JS/api.js" defer></script>
+  <script src="JS/admin.js" defer></script>
+</head>
+<body class="adm-login-body">
+  <main class="adm-login">
+    <div class="adm-login__card">
+      <img src="images/logo-the.png" alt="The Gossip Hub" width="900" height="564" class="adm-login__logo" />
+      <h1 class="card-title">Staff login</h1>
+      <form id="staff-login-form" class="auth-form" novalidate>
+        <div class="field">
+          <label for="st-user">Username</label>
+          <input id="st-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+          <p class="field-error" data-error-for="username"></p>
+        </div>
+        <div class="field">
+          <label for="st-pass">Password</label>
+          <div class="field-pin field-pass"><input id="st-pass" name="password" type="password" autocomplete="current-password" required /><button type="button" class="pin-toggle" data-pin-toggle aria-controls="st-pass" aria-pressed="false" aria-label="Show password">Show</button></div>
+          <p class="field-error" data-error-for="password"></p>
+        </div>
+        <p class="form-alert" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary btn-lg w-full">Log in</button>
+      </form>
+      <a href="index.html" class="adm-login__back">← Back to the website</a>
+    </div>
+  </main>
+  <div id="toast-root" class="adm-toasts" aria-live="polite"></div>
+</body>
+</html>

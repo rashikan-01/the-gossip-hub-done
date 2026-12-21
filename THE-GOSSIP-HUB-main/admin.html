@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" class="adm-locked">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#38231F" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Dashboard · Gossip Hub Staff</title>
+  <link rel="icon" href="images/favicon.ico" />
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@600,700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&family=Playfair+Display:ital,wght@1,400..900&family=Poppins:wght@800&display=swap" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="JS/api.js" defer></script>
+  <script src="JS/admin.js" defer></script>
+</head>
+<body class="adm-body">
+  <div class="adm-shell">
+    <aside id="adm-sidebar" class="adm-sidebar" aria-label="Admin navigation">
+      <div class="adm-brand">
+        <img src="images/logo-the.png" alt="The Gossip Hub" width="900" height="564" />
+        <span>Staff</span>
+      </div>
+      <nav class="adm-nav">
+        <a href="#dashboard" data-view-link="dashboard"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="adm-ico" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg><span>Dashboard</span></a>
+        <a href="#orders" data-view-link="orders"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="adm-ico" aria-hidden="true"><path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/></svg><span>Orders</span><span class="adm-nav__badge" data-active-count hidden></span></a>
+        <a href="#menu" data-view-link="menu"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="adm-ico" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span>Menu management</span></a>
+      </nav>
+      <div class="adm-sidebar__foot">
+        <div class="adm-user"><span class="adm-user__avatar" data-staff-initial aria-hidden="true"></span><span><strong data-staff-name></strong><span class="adm-user__role" data-staff-role></span></span></div>
+        <a href="index.html" class="adm-side-link" target="_blank" rel="noopener"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="adm-ico" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg><span>View website</span></a>
+        <button type="button" class="adm-side-link" data-logout><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="adm-ico" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg><span>Log out</span></button>
+      </div>
+    </aside>
+    <div class="adm-scrim" data-close-nav hidden></div>
+
+    <div class="adm-main">
+      <header class="adm-topbar">
+        <button type="button" class="adm-burger" aria-label="Open navigation" aria-controls="adm-sidebar" aria-expanded="false" data-open-nav><span></span><span></span><span></span></button>
+        <h1 id="adm-title" class="adm-title">Dashboard</h1>
+        <button type="button" class="adm-refresh" data-refresh aria-label="Refresh"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="adm-ico" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Refresh</span></button>
+      </header>
+      <main id="adm-view" class="adm-view" tabindex="-1" aria-live="polite"></main>
+    </div>
+  </div>
+  <div id="toast-root" class="adm-toasts" aria-live="polite"></div>
+</body>
+</html>

@@ -1,46 +1,188 @@
-// Frontend API client for THE GOSSIP HUB backend
+// Frontend API client for THE GOSSIP HUB backend.
+// Customers and staff have separate tokens (the backend issues role-scoped JWTs),
+// so a staff session never leaks into the public site and vice versa.
 (function () {
-  const BASE_URL = "/api";
+  /* Where the API lives. The Express server serves this site from the same origin ("/api").
+     When the pages are opened some other way (VS Code Live Server on :5500/:5501, or file://),
+     fall back to the local backend. Override with window.GOSSIP_API_BASE if needed. */
+  const BASE_URL =
+    window.GOSSIP_API_BASE ||
+    (location.protocol === "file:" || ["5500", "5501"].includes(location.port)
+      ? "http://localhost:5000/api"
+      : "/api");
 
-  function getToken() {
-    return localStorage.getItem("gossip_token");
+  const KEYS = {
+    customer: { token: "gossip_token", profile: "gossip_customer" },
+    staff: { token: "gossip_staff_token", profile: "gossip_staff" },
+  };
+
+  const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+
+  /** Payload of a JWT (not verified: the server does that). Used to check role and expiry client-side. */
+  function decode(token) {
+    try {
+      const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(decodeURIComponent(escape(atob(part))));
+    } catch { return null; }
   }
 
-  function setToken(token) {
-    if (token) localStorage.setItem("gossip_token", token);
-    else localStorage.removeItem("gossip_token");
+  /** A token that exists, has the expected role and has not expired. */
+  function validToken(kind) {
+    const token = read(KEYS[kind].token);
+    if (!token) return null;
+    const p = decode(token);
+    if (!p || p.role !== kind || (p.exp && p.exp * 1000 <= Date.now())) {
+      clearSession(kind);
+      return null;
+    }
+    return token;
   }
 
-  async function request(path, options = {}) {
-    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-    const token = getToken();
-    if (token) headers["Authorization"] = `Bearer ${token}`;
+  function saveSession(kind, token, profile) {
+    write(KEYS[kind].token, token);
+    write(KEYS[kind].profile, profile ? JSON.stringify(profile) : null);
+    window.dispatchEvent(new CustomEvent("gossip:auth", { detail: { kind, loggedIn: true } }));
+  }
 
-    const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  function clearSession(kind) {
+    const had = read(KEYS[kind].token);
+    write(KEYS[kind].token, null);
+    write(KEYS[kind].profile, null);
+    if (had) window.dispatchEvent(new CustomEvent("gossip:auth", { detail: { kind, loggedIn: false } }));
+  }
+
+  function profile(kind) {
+    if (!validToken(kind)) return null;
+    try { return JSON.parse(read(KEYS[kind].profile) || "null"); } catch { return null; }
+  }
+
+  class ApiError extends Error {
+    constructor(message, status, data) {
+      super(message);
+      this.status = status;
+      this.data = data;
+    }
+  }
+
+  /**
+   * auth: "customer" | "staff" | undefined (public).
+   * A 401 on an authenticated call means the session is gone: it is cleared and "gossip:expired" fires.
+   */
+  async function request(path, { method = "GET", body, auth } = {}) {
+    const headers = {};
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (auth) {
+      const token = validToken(auth);
+      if (!token) {
+        window.dispatchEvent(new CustomEvent("gossip:expired", { detail: { kind: auth } }));
+        throw new ApiError("Please log in first", 401);
+      }
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    let res;
+    try {
+      res = await fetch(`${BASE_URL}${path}`, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      throw new ApiError("Can't reach the server. Check your connection and try again.", 0);
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.message || `Request failed (${res.status})`);
+      if (auth && res.status === 401) {
+        clearSession(auth);
+        window.dispatchEvent(new CustomEvent("gossip:expired", { detail: { kind: auth } }));
+      }
+      throw new ApiError(data.message || `Request failed (${res.status})`, res.status, data);
     }
     return data;
   }
 
+  const q = (params) => {
+    const s = new URLSearchParams(
+      Object.entries(params || {}).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    ).toString();
+    return s ? `?${s}` : "";
+  };
+  const C = "customer";
+  const S = "staff";
+
   window.GossipAPI = {
-    getToken,
-    setToken,
+    BASE_URL,
+    ApiError,
+    decodeToken: decode,
+
+    /* ── session ── */
+    getToken: () => validToken(C),
+    setToken: (token) => (token ? write(KEYS.customer.token, token) : clearSession(C)),
+    isCustomer: () => !!validToken(C),
+    isStaff: () => !!validToken(S),
+    customer: () => profile(C),
+    staff: () => profile(S),
+    setCustomer: (c) => write(KEYS.customer.profile, JSON.stringify(c)),
+    logout: () => clearSession(C),
+    staffLogout: () => clearSession(S),
+
     health: () => request("/health"),
-    getMenu: (params = "") => request(`/menu${params ? `?${params}` : ""}`),
+
+    /* ── menu (public) ── */
+    getMenu: (params) => request(`/menu${typeof params === "string" ? (params ? `?${params}` : "") : q(params)}`),
+    getMenuItem: (id) => request(`/menu/${encodeURIComponent(id)}`),
     getCategories: () => request("/menu/categories"),
-    register: (name, phone, pin) =>
-      request("/auth/register", { method: "POST", body: JSON.stringify({ name, phone, pin }) }),
-    login: (phone, pin) =>
-      request("/auth/login", { method: "POST", body: JSON.stringify({ phone, pin }) }),
-    me: () => request("/auth/me"),
-    placeOrder: (order) =>
-      request("/orders", { method: "POST", body: JSON.stringify(order) }),
-    myOrders: () => request("/orders/mine"),
-    myLoyalty: () => request("/loyalty/me"),
-    myFavourites: () => request("/customers/me/favourites"),
-    submitRating: (rating) =>
-      request("/ratings", { method: "POST", body: JSON.stringify(rating) }),
+
+    /* ── customer auth ── */
+    async register(name, phone, pin) {
+      const data = await request("/auth/register", { method: "POST", body: { name, phone, pin } });
+      saveSession(C, data.token, data.customer);
+      return data;
+    },
+    async login(phone, pin) {
+      const data = await request("/auth/login", { method: "POST", body: { phone, pin } });
+      saveSession(C, data.token, data.customer);
+      return data;
+    },
+    async me() {
+      const c = await request("/auth/me", { auth: C });
+      write(KEYS.customer.profile, JSON.stringify(c));
+      return c;
+    },
+
+    /* ── customer orders ── */
+    placeOrder: (order) => request("/orders", { method: "POST", body: order, auth: C }),
+    myOrders: () => request("/orders/mine", { auth: C }),
+    myOrder: (id) => request(`/orders/mine/${encodeURIComponent(id)}`, { auth: C }),
+    cancelOrder: (id) => request(`/orders/mine/${encodeURIComponent(id)}/cancel`, { method: "PATCH", auth: C }),
+    reorder: (id, details) =>
+      request(`/orders/mine/${encodeURIComponent(id)}/reorder`, { method: "POST", body: details, auth: C }),
+    replaceOrderItems: (id, items, note) =>
+      request(`/orders/mine/${encodeURIComponent(id)}/items`, { method: "PUT", body: { items, note }, auth: C }),
+
+    /* ── customer extras ── */
+    myLoyalty: () => request("/loyalty/me", { auth: C }),
+    myFavourites: () => request("/customers/me/favourites", { auth: C }),
+    submitRating: (rating) => request("/ratings", { method: "POST", body: rating, auth: C }),
+
+    /* ── staff ── */
+    async staffLogin(username, password) {
+      const data = await request("/staff/login", { method: "POST", body: { username, password } });
+      saveSession(S, data.token, data.staff);
+      return data;
+    },
+    staffOrders: (params) => request(`/orders${q(params)}`, { auth: S }),
+    updateOrderStatus: (id, status, paymentMethod) =>
+      request(`/orders/${encodeURIComponent(id)}/status`, {
+        method: "PATCH",
+        body: paymentMethod ? { status, paymentMethod } : { status },
+        auth: S,
+      }),
+    createMenuItem: (item) => request("/menu", { method: "POST", body: item, auth: S }),
+    updateMenuItem: (id, item) => request(`/menu/${encodeURIComponent(id)}`, { method: "PUT", body: item, auth: S }),
+    setAvailability: (id, available) =>
+      request(`/menu/${encodeURIComponent(id)}/availability`, { method: "PATCH", body: { available }, auth: S }),
+    deleteMenuItem: (id) => request(`/menu/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),
   };
 })();

@@ -195,7 +195,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 const finePointer = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
 
 /** Image path: ids starting with "/" are files in images/, anything else is a photo in images/photos. */
-const img = (id) => (id.startsWith("/") ? "images" + id : `images/photos/${id}.webp`);
+const img = (id) => (/^(https?:)?\/\//.test(id) || id.startsWith("data:") ? id : id.startsWith("/") ? "images" + id : `images/photos/${id}.webp`);
 const rupee = (n) => "₹" + n.toLocaleString("en-IN");
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -231,6 +231,8 @@ function vegDot(veg, cls = "") {
 
 /** Responsive real photograph that fills its (positioned) parent. Falls back to the alt text if it fails. */
 function photo(id, alt, cls = "", eager = false) {
+  // Items from the live (database) menu may have no picture: show a branded placeholder instead.
+  if (!id) return `<span role="img" aria-label="${escapeHtml(alt || "")}" class="photo-fallback absolute inset-0 ${cls}">${escapeHtml(String(alt || "").trim().charAt(0).toUpperCase())}</span>`;
   return `<img data-photo src="${img(id)}" alt="${escapeHtml(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" draggable="false" class="absolute inset-0 h-full w-full object-cover ${cls}" />`;
 }
 document.addEventListener(
@@ -285,10 +287,51 @@ const store = (() => {
       lines = qty <= 0 ? lines.filter((l) => l.key !== key) : lines.map((l) => (l.key === key ? { ...l, qty } : l));
       emit();
     },
+    /** Changes fields of one line (note, resolved menu item, fresh price…). */
+    update(key, patch) { lines = lines.map((l) => (l.key === key ? { ...l, ...patch } : l)); emit(); },
     remove(key) { lines = lines.filter((l) => l.key !== key); emit(); },
+    /** Puts several lines in at once (used by reorder). */
+    replace(next) { lines = next.map((l) => ({ ...l })); emit(); },
     clear() { lines = []; emit(); },
   };
 })();
+
+/* The cart is shared with the ordering page (customer.js), so there is one cart on the whole site.
+   Lines from the live menu carry menuItemId + variantLabel (what the backend needs) and an optional note. */
+function addLiveItem(item, variant, opts = {}) {
+  if (!item || !item.available || !variant) return false;
+  const qty = Math.max(1, Math.min(20, opts.qty || 1));
+  const key = `m:${item._id}:${variant.label}`;
+  store.add({
+    key,
+    menuItemId: item._id,
+    variantLabel: variant.label,
+    name: item.name,
+    image: item.image || "",
+    size: item.variants.length > 1 ? variant.label : undefined,
+    unitPrice: variant.price,
+    veg: item.foodType,
+    note: opts.note || "",
+  }, qty);
+  if (opts.note !== undefined) store.update(key, { note: opts.note });
+  if (opts.from) flyToCart(opts.from, item.image || "images/logo-the.png");
+  notify(`${item.name}${item.variants.length > 1 ? ` (${variant.label})` : ""} added`);
+  return true;
+}
+window.GossipCart = {
+  get lines() { return store.lines; },
+  get count() { return store.count; },
+  get subtotal() { return store.subtotal; },
+  subscribe: (f) => store.subscribe(f),
+  setQty: (k, q) => store.setQty(k, Math.min(20, q)),
+  update: (k, patch) => store.update(k, patch),
+  remove: (k) => store.remove(k),
+  replace: (lines) => store.replace(lines),
+  clear: () => store.clear(),
+  addLiveItem,
+  open: () => cartDrawer.open(),
+  close: () => cartDrawer.close(),
+};
 
 /** A copy of the dish flies from where it was added into the cart icon. */
 function flyToCart(from, src) {
@@ -420,6 +463,7 @@ const cartDrawer = (() => {
             <button data-act="remove" class="-m-2 grid h-9 w-9 shrink-0 place-items-center rounded-full text-espresso/50 transition hover:bg-cherry/10 hover:text-cherry" aria-label="Remove ${escapeHtml(l.name)}">${icon("trash", "h-4 w-4")}</button>
           </div>
           ${l.parts ? `<p class="mt-0.5 text-xs text-espresso/60">${escapeHtml(l.parts.join(" + "))}</p>` : ""}
+          ${l.note ? `<p class="cart-note">“${escapeHtml(l.note)}”</p>` : ""}
           <div class="mt-auto flex items-center justify-between pt-2">
             <div class="flex h-9 items-center rounded-full bg-cream ring-1 ring-espresso/10">
               <button data-act="dec" class="grid h-9 w-9 place-items-center" aria-label="Decrease ${escapeHtml(l.name)}">${icon("minus", "h-3.5 w-3.5")}</button>
@@ -459,7 +503,8 @@ const cartDrawer = (() => {
           <div class="flex justify-between text-espresso/70"><dt>Subtotal</dt><dd>${rupee(store.subtotal)}</dd></div>
           <div class="flex justify-between text-xl font-bold"><dt>Total</dt><dd class="price font-display text-cherry">${rupee(store.subtotal)}</dd></div>
         </dl>
-        <p class="mt-3 flex items-start gap-2 rounded-2xl bg-peach/50 p-3 text-sm text-espresso/80">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-cherry")}Online ordering is coming soon. For now, show this cart at the counter to order.</p>
+        <a href="order.html#checkout" data-act="checkout" class="btn btn-primary btn-lg mt-4 w-full justify-between"><span>Checkout</span>${icon("arrow-right", "h-5 w-5")}</a>
+        <p class="mt-2 text-center text-xs text-espresso/60">Dine-in at your table or pre-order for pickup.</p>
         <button data-act="clear" class="mt-3 w-full rounded-full py-2 text-sm font-semibold text-espresso/60 hover:text-cherry">Clear cart</button>
       </footer>`;
   }
@@ -519,6 +564,12 @@ const cartDrawer = (() => {
     const key = li && li.dataset.key;
     const line = key && store.lines.find((l) => l.key === key);
     if (act === "close") close();
+    else if (act === "checkout" && document.body.dataset.page === "order") {
+      // already on the ordering page: just close the drawer and jump to the checkout panel
+      e.preventDefault();
+      close();
+      window.dispatchEvent(new CustomEvent("gossip:checkout"));
+    }
     else if (act === "clear") store.clear();
     else if (act === "remove" && line) {
       const a = animate(li, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(60px)" }], { duration: 250, fill: "forwards" });
@@ -811,6 +862,7 @@ const nav = (() => {
 
   function place() {
     const a = links.find((l) => l.dataset.routeLink === active);
+    activeMark.style.visibility = a ? "" : "hidden"; // pages without a nav link (login, account)
     if (a && ul.offsetParent !== null) {
       const p = posOf(a);
       const x = p.left + a.offsetWidth / 2 - 14;
@@ -957,7 +1009,7 @@ const mobileNav = (() => {
 
 /* ═══════════════ PAGES (index.html, about.html, menu.html, gallery.html, contact.html) ═══════════════
    Each page's <body data-page="…"> says which page it is. */
-const PAGES = { home: "index.html", about: "about.html", menu: "menu.html", gallery: "gallery.html", contact: "contact.html" };
+const PAGES = { home: "index.html", about: "about.html", menu: "menu.html", gallery: "gallery.html", contact: "contact.html", order: "order.html", account: "account.html", login: "login.html" };
 const routeHooks = {}; // page → { enter() }
 
 const router = (() => {
@@ -1037,6 +1089,7 @@ const intro = (() => {
   }
 
   function start() {
+    if (!el) { setIntroDone(); return; } // pages without the intro (ordering, account…)
     let seen = false;
     try { seen = sessionStorage.getItem(SEEN) === "1"; } catch {}
     if (seen || document.documentElement.classList.contains("intro-seen")) {
@@ -1886,18 +1939,31 @@ function menuRowHtml(p, index = 0) {
   </div>`;
 }
 
-/** Dishes per page. `compact` (phones, one page at a time) puts one fewer dish on each page. */
-function buildPages(compact = false) {
-  const FIRST = compact ? 3 : 4;
-  const REST = compact ? 4 : 5;
+/** Dishes per page. `compact` (phones, one page at a time) puts one fewer dish on each page.
+    With `fits(spec)`, each page instead takes as many dishes as fit (measured), up to a cap. */
+function buildPages(compact = false, fits = null) {
+  const FIRST = fits ? 5 : compact ? 3 : 4;
+  const REST = fits ? 6 : compact ? 4 : 5;
   const pages = [{ kind: "cover" }, { kind: "index" }];
   const catStart = {};
   for (const cat of categories) {
     const items = productsIn(cat.id);
     catStart[cat.id] = pages.length;
+    /** Most dishes from `at` that fit on one page (at least one). */
+    const fitFrom = (at, pt) => {
+      const max = pt === 0 ? FIRST : REST;
+      let n = 1;
+      while (n < max && at + n < items.length && fits({ kind: "items", cat, items: items.slice(at, at + n + 1), first: pt === 0, part: pt })) n++;
+      return n;
+    };
+    // fill-to-fit: count the pages this category needs, then share the dishes evenly
+    // between them (4 + 4 + 4 + 4 instead of 5 + 5 + 5 + 1)
+    let need = 0;
+    if (fits) for (let at = 0; at < items.length; need++) at += fitFrom(at, need);
     let i = 0, part = 0;
     while (i < items.length) {
-      const n = part === 0 ? FIRST : REST;
+      let n = part === 0 ? FIRST : REST;
+      if (fits) n = Math.min(fitFrom(i, part), Math.ceil((items.length - i) / Math.max(1, need - part)));
       pages.push({ kind: "items", cat, items: items.slice(i, i + n), first: part === 0, part });
       i += n;
       part++;
@@ -1966,12 +2032,66 @@ const flipbook = $("#flipbook") && (() => {
   const posOf = (page) => (spread ? (page === 0 ? 0 : Math.floor((page + 1) / 2)) : page);
   const lastPos = () => (spread ? spreadCount() - 1 : pages.length - 1);
 
+  /* Off-screen page renderer, to measure a page's natural height at the real page width. */
+  function probe(w) {
+    const el = document.createElement("div");
+    el.setAttribute("aria-hidden", "true");
+    el.style.cssText = `position:absolute;left:0;top:0;width:${w}px;visibility:hidden;pointer-events:none;contain:layout style`;
+    book.appendChild(el);
+    return {
+      height(markup) {
+        el.innerHTML = markup;
+        const paper = el.firstElementChild;
+        paper.style.height = "auto";
+        return Math.ceil(paper.getBoundingClientRect().height);
+      },
+      remove: () => el.remove(),
+    };
+  }
+
+  /** (Re)paginates for the current page size. Phones: pages are filled with as many dishes as
+      really fit at this width (names and prices wrap on narrow screens, so a fixed count clipped
+      dishes). Wider screens keep the fixed 4 / 5 dishes per page. */
+  let laidOut = "";
+  function paginate() {
+    const key = `${compact}|${Math.round(pageW)}|${Math.round(pageH)}`;
+    if (key === laidOut) return;
+    laidOut = key;
+    if (!compact) {
+      ({ pages, catStart } = buildPages(false));
+    } else {
+      const pr = probe(pageW);
+      const fakeStart = Object.fromEntries(categories.map((c) => [c.id, 99]));
+      pageH = Math.max(pageH, pr.height(pageHtml({ kind: "index" }, 1, fakeStart))); // the contents page must fit too
+      ({ pages, catStart } = buildPages(true, (spec) => pr.height(pageHtml(spec, 99, fakeStart)) <= pageH));
+      pr.remove();
+    }
+    html = pages.map((sp, i) => pageHtml(sp, i, catStart));
+  }
+
+  /** Safety net: the natural height of the tallest page (e.g. one very long dish on a tiny screen). */
+  function tallestPage() {
+    const pr = probe(pageW);
+    let h = 0;
+    pages.forEach((sp, i) => { if (sp.kind === "items" || sp.kind === "index") h = Math.max(h, pr.height(html[i])); });
+    pr.remove();
+    return h;
+  }
+
   function measure() {
     const cw = root.clientWidth;
     spread = cw >= 600;
     const side = spread ? 64 : 0; // gutter for the vertical "THE GOSSIP HUB"
     pageW = Math.min(560, spread ? (cw - side * 2) / 2 : cw);
-    pageH = Math.max(420, Math.min(770, (pageW * 660) / 480));
+    // phones show one page at a time, so the page can be a little taller than the book shape
+    pageH = compact
+      ? Math.max(460, Math.min(700, pageW * 1.6)) // width only: phone URL bars resize the window on scroll
+      : Math.max(420, Math.min(770, (pageW * 660) / 480));
+    const before = laidOut;
+    paginate();
+    if (laidOut !== before) pageH = Math.max(pageH, tallestPage());
+    else pageH = Math.max(pageH, tallestH);
+    tallestH = pageH;
     book.style.width = `${spread ? pageW * 2 : pageW}px`;
     book.style.height = `${pageH}px`;
     book.classList.toggle("book-single", !spread);
@@ -1984,6 +2104,7 @@ const flipbook = $("#flipbook") && (() => {
     slotL.style.left = "0px";
     slotR.style.left = spread ? `${pageW}px` : "0px";
   }
+  let tallestH = 0;
 
   function fill(slot, i) {
     slot.innerHTML = i == null ? "" : `<div class="h-full overflow-hidden">${html[i]}</div>`;
@@ -2288,8 +2409,6 @@ const flipbook = $("#flipbook") && (() => {
     const keepPage = pages.length ? pageOf(pos) : 0;
     if (c !== compact) {
       compact = c;
-      ({ pages, catStart } = buildPages(compact));
-      html = pages.map((s, i) => pageHtml(s, i, catStart));
       hint.textContent = compact ? "Swipe to turn the page, or tap a dish for details." : "Drag a page corner, use the arrows, or tap a dish for details.";
     }
     measure();
@@ -2407,6 +2526,8 @@ const flipbook = $("#flipbook") && (() => {
       clearTimeout(rt);
       rt = setTimeout(() => router.current === "menu" && !turning && build(), 150);
     });
+    // text wraps differently once the web fonts arrive: measure the page height again
+    if (document.fonts) document.fonts.ready.then(() => { laidOut = ""; if (router.current === "menu" && !turning && pages.length) build(); });
   }
 
   let ready = false;
@@ -2763,6 +2884,24 @@ const comboBuilder = $("#combo") && (() => {
 routeHooks.about = { enter: () => about.enter() };
 routeHooks.menu = { enter: () => flipbook.enter() };
 routeHooks.gallery = { enter: () => gallery.enter() };
+
+/* Header account button: shows the customer's initial once logged in. */
+function paintAccount() {
+  const b = $("#account-btn");
+  if (!b || !window.GossipAPI) return;
+  const c = window.GossipAPI.customer();
+  const label = $("[data-account-initial]", b);
+  b.setAttribute("aria-label", c ? `My account (${c.name})` : "Log in or create an account");
+  b.title = c ? c.name : "Log in";
+  b.href = c ? "account.html" : "login.html";
+  label.textContent = c && c.name ? c.name.trim().charAt(0).toUpperCase() : "";
+  b.classList.toggle("is-in", !!c);
+  const m = $("#mnav-account");
+  if (m) { m.href = b.href; $("span", m).textContent = c ? `My account · ${c.name.split(" ")[0]}` : "Log in / Sign up"; }
+}
+window.addEventListener("gossip:auth", paintAccount);
+window.addEventListener("storage", paintAccount);
+paintAccount();
 
 cartButton.init();
 cartBar.init();
