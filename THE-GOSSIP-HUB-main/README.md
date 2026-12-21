@@ -27,23 +27,30 @@
 ```text
 the-gossip-hub/
 │
-├── index.html
-├── about.html
-├── menu.html
-├── contact.html
+├── frontend/            # Static website (HTML, CSS, JS, images)
+│   ├── index.html
+│   ├── about.html
+│   ├── menu.html
+│   ├── order.html
+│   ├── gallery.html
+│   ├── contact.html
+│   ├── account.html
+│   ├── login.html
+│   ├── staff-login.html
+│   ├── admin.html
+│   ├── css/
+│   │   └── style.css
+│   ├── JS/
+│   │   ├── script.js
+│   │   ├── api.js
+│   │   ├── customer.js
+│   │   └── admin.js
+│   └── images/
 │
-├── css/
-│   └── style.css
-│
-├── js/
-│   └── script.js
-│
-├── images/
+├── backend/             # Node.js API server
 │
 └── README.md
 ```
-
-*Update this structure to match the actual project files.*
 
 ## 💻 Getting Started
 
@@ -61,7 +68,7 @@ cd the-gossip-hub
 
 ### 3. Run the website
 
-Open `index.html` in your browser.
+Open `frontend/index.html` in your browser.
 
 Alternatively, use the Live Server extension in Visual Studio Code.
 
