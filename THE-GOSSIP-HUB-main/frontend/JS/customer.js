@@ -1,6 +1,4 @@
-/* ═══════════════ CUSTOMER PAGES: login.html, account.html, order.html ═══════════════
-   Talks to the backend through window.GossipAPI (api.js) and shares the site cart
-   through window.GossipCart (script.js). */
+
 (() => {
 "use strict";
 

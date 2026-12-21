@@ -1,10 +1,7 @@
 (() => {
 "use strict";
 
-/* ═══════════════ MENU DATA (single source of truth) ═══════════════
-   Names and prices are transcribed from the cafe's printed menu board.
-   Items with `price: null` show their `priceLabel` and cannot be added to the cart.
-   `image` is a photo file name in images/photos (without .webp). */
+
 const categories = [
   { id: "burgers", name: "Burgers", blurb: "Stacked, saucy and worth the mess." },
   { id: "sides", name: "Sides", blurb: "The supporting cast that steals the scene." },

@@ -1,10 +1,6 @@
-// Frontend API client for THE GOSSIP HUB backend.
-// Customers and staff have separate tokens (the backend issues role-scoped JWTs),
-// so a staff session never leaks into the public site and vice versa.
+
 (function () {
-  /* Where the API lives. The Express server serves this site from the same origin ("/api").
-     When the pages are opened some other way (VS Code Live Server on :5500/:5501, or file://),
-     fall back to the local backend. Override with window.GOSSIP_API_BASE if needed. */
+  
   const BASE_URL =
     window.GOSSIP_API_BASE ||
     (location.protocol === "file:" || ["5500", "5501"].includes(location.port)
