@@ -27,15 +27,21 @@ Errors always look like: `{ "message": "what went wrong" }`
 ## Orders (customer)
 | Method | Route | Body |
 |---|---|---|
-| POST | /orders | table order: `{ orderType:"dinein", tableNumber, items, note, paymentMethod }` or pre-order: `{ orderType:"preorder", pickupTime, items, ... }` |
+| POST | /orders | table order: `{ orderType:"dinein", tableToken, items, note, paymentMethod }` (or `tableNumber` when QR ordering is disabled) or pre-order: `{ orderType:"preorder", pickupTime, items, ... }` |
 | GET | /orders/mine | my orders |
 | GET | /orders/mine/:id | one order |
 | POST | /orders/mine/:id/items | `{ items }` add items (only while status is `placed`) |
 | PUT | /orders/mine/:id/items | `{ items, note }` replace items (only while `placed`) |
 | PATCH | /orders/mine/:id/cancel | only while `placed` |
-| POST | /orders/mine/:id/reorder | `{ orderType, tableNumber or pickupTime }` one tap reorder, returns `{ order, skipped }` |
+| POST | /orders/mine/:id/reorder | `{ orderType, tableToken or pickupTime }` (`tableNumber` when QR ordering is disabled) one tap reorder, returns `{ order, skipped }` |
 
 Each item: `{ menuItemId, variantLabel, quantity, note }`. `note` is the customisation like "no onion, extra spicy". `paymentMethod` is `counter` or `upi`. Prices are always taken from the menu on the server.
+
+### Table QR configuration
+- **QR disabled (`TABLE_QR_SECRET` unset):** dine-in orders and reorders use `tableNumber` (`1` to `MAX_TABLES`, set via `TABLE_COUNT`, default `50`).
+- **QR enabled (`TABLE_QR_SECRET` set):** must be at least 32 non-whitespace characters (a blank or shorter value returns `500`). Dine-in orders and reorders require a valid signed `tableToken`. If `tableNumber` is also sent, it must match the token's table. Only the resolved `tableNumber` is saved on the order.
+- **Pre-orders:** unchanged, no `tableToken` needed.
+- **Generate a table link:** `node --env-file=.env scripts/tableLink.js 7 https://example.com/menu` (preserves existing query params and sets `tableToken`).
 
 ## Orders (staff)
 | Method | Route | Body |
