@@ -2,11 +2,19 @@ const crypto = require("crypto");
 const AppError = require("./AppError");
 const { MAX_TABLES } = require("../config/constants");
 
-// Returns TABLE_QR_SECRET if configured (non-empty), otherwise an empty string.
-// Read at call time so env changes work without restarting or clearing require cache.
+const MIN_SECRET_LENGTH = 32;
+
+// Returns "" when TABLE_QR_SECRET is unset; rejects blank or weak secrets.
 function getSecret() {
   const secret = process.env.TABLE_QR_SECRET;
-  return typeof secret === "string" && secret.trim().length > 0 ? secret : "";
+  if (secret === undefined) return "";
+  if (typeof secret !== "string" || secret.trim().length < MIN_SECRET_LENGTH) {
+    throw new AppError(
+      500,
+      `TABLE_QR_SECRET must be at least ${MIN_SECRET_LENGTH} characters`
+    );
+  }
+  return secret;
 }
 
 function parseTableNumber(value) {
@@ -23,21 +31,17 @@ function parseTableNumber(value) {
   return table;
 }
 
-// Creates an HMAC-SHA256 signature (URL-safe base64url, no + / or = padding).
 function signTable(tableStr, secret) {
   return crypto.createHmac("sha256", secret).update(tableStr).digest("base64url");
 }
 
-// Generates a signed QR token in the format "<tableNumber>.<signature>".
 function makeTableToken(tableNumber) {
   const secret = getSecret();
   if (!secret) {
     throw new AppError(500, "TABLE_QR_SECRET is not configured");
   }
-  const table = parseTableNumber(tableNumber);
-  const tableStr = String(table);
-  const signature = signTable(tableStr, secret);
-  return `${tableStr}.${signature}`;
+  const tableStr = String(parseTableNumber(tableNumber));
+  return `${tableStr}.${signTable(tableStr, secret)}`;
 }
 
 function verifyTableToken(token, secret) {
@@ -51,7 +55,7 @@ function verifyTableToken(token, secret) {
   }
 
   const [tablePart, providedSig] = parts;
-  // Require canonical positive integer digits (rejects "07", "+7", " 7 ", "7.0", etc.)
+  // Rejects "07", "+7", " 7 ", "7.0", etc.
   if (!/^[1-9]\d*$/.test(tablePart) || !providedSig) {
     throw new AppError(400, "Invalid table QR code");
   }
@@ -60,7 +64,7 @@ function verifyTableToken(token, secret) {
   const providedBuf = Buffer.from(providedSig, "utf8");
   const expectedBuf = Buffer.from(expectedSig, "utf8");
 
-  // Constant-time comparison prevents leaking signature clues via timing differences.
+  // Constant-time compare avoids leaking timing clues about the signature.
   if (
     providedBuf.length !== expectedBuf.length ||
     !crypto.timingSafeEqual(providedBuf, expectedBuf)
@@ -76,22 +80,17 @@ function verifyTableToken(token, secret) {
   return table;
 }
 
-// Resolves and validates the dine-in table number.
-// - When TABLE_QR_SECRET is set: requires a valid signed tableToken.
-// - When TABLE_QR_SECRET is not set: falls back to the existing tableNumber check.
+// Uses a signed tableToken when TABLE_QR_SECRET is set, or falls back to tableNumber.
 function resolveTable({ tableToken, tableNumber } = {}) {
   const secret = getSecret();
-
   if (!secret) {
     return parseTableNumber(tableNumber);
   }
 
   const verifiedTable = verifyTableToken(tableToken, secret);
 
-  // If the client also sent tableNumber alongside the token, make sure it matches.
   if (tableNumber !== undefined && tableNumber !== null && tableNumber !== "") {
-    const providedTable = parseTableNumber(tableNumber);
-    if (providedTable !== verifiedTable) {
+    if (parseTableNumber(tableNumber) !== verifiedTable) {
       throw new AppError(400, "Table number does not match the scanned QR code");
     }
   }

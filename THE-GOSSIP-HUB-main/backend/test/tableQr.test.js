@@ -48,12 +48,21 @@ describe("tableQr utility", () => {
       assert.match(parts[1], /^[A-Za-z0-9_-]+$/);
     });
 
-    it("throws 500 when TABLE_QR_SECRET is missing or blank", () => {
-      delete process.env.TABLE_QR_SECRET;
-      assertAppError(() => makeTableToken(1), 500, /TABLE_QR_SECRET/);
+    it("accepts a 32-character secret", () => {
+      process.env.TABLE_QR_SECRET = "a".repeat(32);
+      assert.equal(makeTableToken(3).split(".")[0], "3");
+    });
 
-      process.env.TABLE_QR_SECRET = "   ";
-      assertAppError(() => makeTableToken(1), 500, /TABLE_QR_SECRET/);
+    it("throws 500 when TABLE_QR_SECRET is missing", () => {
+      delete process.env.TABLE_QR_SECRET;
+      assertAppError(() => makeTableToken(1), 500, /not configured/);
+    });
+
+    it("throws 500 when TABLE_QR_SECRET is blank or shorter than 32 characters", () => {
+      for (const badSecret of ["", "   ", " ".repeat(40), "short", "a".repeat(31), `   ${"a".repeat(30)}`]) {
+        process.env.TABLE_QR_SECRET = badSecret;
+        assertAppError(() => makeTableToken(1), 500, /at least 32 characters/);
+      }
     });
 
     it("rejects out-of-range and invalid table numbers", () => {
@@ -170,26 +179,35 @@ describe("tableQr utility", () => {
     });
   });
 
-  describe("resolveTable when QR ordering is disabled", () => {
-    beforeEach(() => {
+  describe("resolveTable when QR ordering is disabled or misconfigured", () => {
+    it("preserves existing tableNumber behavior when TABLE_QR_SECRET is absent", () => {
       delete process.env.TABLE_QR_SECRET;
-    });
 
-    it("preserves existing tableNumber behavior", () => {
       assert.equal(resolveTable({ tableNumber: 1 }), 1);
       assert.equal(resolveTable({ tableNumber: 7 }), 7);
       assert.equal(resolveTable({ tableNumber: "12" }), 12);
       assert.equal(resolveTable({ tableNumber: MAX_TABLES }), MAX_TABLES);
     });
 
-    it("ignores tableToken and validates tableNumber when disabled", () => {
+    it("ignores tableToken and validates tableNumber when TABLE_QR_SECRET is absent", () => {
+      delete process.env.TABLE_QR_SECRET;
+
       assert.equal(resolveTable({ tableToken: "anything", tableNumber: 8 }), 8);
       assertAppError(() => resolveTable({ tableToken: "anything" }), 400, /Table number/);
     });
 
-    it("rejects invalid and out-of-range tableNumber values", () => {
+    it("rejects invalid and out-of-range tableNumber values when TABLE_QR_SECRET is absent", () => {
+      delete process.env.TABLE_QR_SECRET;
+
       for (const bad of [0, -2, MAX_TABLES + 1, 2.5, "", " ", "abc", null, undefined, true, [3]]) {
         assertAppError(() => resolveTable({ tableNumber: bad }), 400, /Table number/);
+      }
+    });
+
+    it("throws 500 instead of falling back when TABLE_QR_SECRET is blank or weak", () => {
+      for (const badSecret of ["", "   ", " ".repeat(40), "short", "a".repeat(31), `   ${"a".repeat(30)}`]) {
+        process.env.TABLE_QR_SECRET = badSecret;
+        assertAppError(() => resolveTable({ tableNumber: 5 }), 500, /at least 32 characters/);
       }
     });
   });
