@@ -1,7 +1,4 @@
-/* ═══════════════ STAFF: staff-login.html + admin.html ═══════════════
-   Staff sessions use their own token (role "staff" in the JWT), separate from customers.
-   Every request is authorised by the backend's requireStaff middleware; the checks here
-   only decide what to show. */
+
 (() => {
 "use strict";
 
