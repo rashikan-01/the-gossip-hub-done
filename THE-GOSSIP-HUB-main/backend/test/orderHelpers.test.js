@@ -211,7 +211,11 @@ describe("parseOrderDetails with table QR", () => {
     });
 
     it("rejects invalid orderType", () => {
-      assertAppError(() => parseOrderDetails({ orderType: "delivery" }), 400, /dinein or preorder/);
+      assertAppError(
+        () => parseOrderDetails({ orderType: "takeaway" }),
+        400,
+        /dinein, preorder or delivery/
+      );
     });
   });
 });
