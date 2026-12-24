@@ -1,18 +1,24 @@
 const MenuItem = require("../models/MenuItem");
 const AppError = require("./AppError");
 const { resolveTable } = require("./tableQr");
+const { normalizePhone, isValidPhone } = require("./phone");
 const {
   PREORDER_MIN_MINUTES,
   PREORDER_MAX_DAYS,
   MAX_ITEMS_PER_ORDER,
   MAX_QTY_PER_ITEM,
+  MAX_HOSTEL_NAME_LENGTH,
 } = require("../config/constants");
 
-// Checks table QR token/number or pickup time
-function parseOrderDetails(body) {
+// Checks table QR token/number, pickup time, or hostel delivery details
+function parseOrderDetails(body, customer) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new AppError(400, "Order details must be a valid JSON object");
+  }
+
   const orderType = body.orderType;
-  if (!["dinein", "preorder"].includes(orderType)) {
-    throw new AppError(400, "orderType must be dinein or preorder");
+  if (!["dinein", "preorder", "delivery"].includes(orderType)) {
+    throw new AppError(400, "orderType must be dinein, preorder or delivery");
   }
 
   if (orderType === "dinein") {
@@ -21,6 +27,26 @@ function parseOrderDetails(body) {
       tableNumber: body.tableNumber,
     });
     return { orderType, tableNumber };
+  }
+
+  if (orderType === "delivery") {
+    if (typeof body.hostelName !== "string") {
+      throw new AppError(400, "Enter a valid hostel name");
+    }
+    const hostelName = body.hostelName.trim();
+    if (!hostelName) {
+      throw new AppError(400, "Enter a valid hostel name");
+    }
+    if (hostelName.length > MAX_HOSTEL_NAME_LENGTH) {
+      throw new AppError(400, `Hostel name must be at most ${MAX_HOSTEL_NAME_LENGTH} characters`);
+    }
+
+    // Always use the authenticated customer's registered phone, never request input.
+    const deliveryPhone = normalizePhone(customer && customer.phone);
+    if (!isValidPhone(deliveryPhone)) {
+      throw new AppError(400, "A valid registered mobile number is required for delivery");
+    }
+    return { orderType, hostelName, deliveryPhone };
   }
 
   const pickup = new Date(body.pickupTime);
