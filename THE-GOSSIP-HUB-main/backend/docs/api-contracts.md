@@ -27,13 +27,13 @@ Errors always look like: `{ "message": "what went wrong" }`
 ## Orders (customer)
 | Method | Route | Body |
 |---|---|---|
-| POST | /orders | table order: `{ orderType:"dinein", tableToken, items, note, paymentMethod }` (or `tableNumber` when QR ordering is disabled) or pre-order: `{ orderType:"preorder", pickupTime, items, ... }` |
+| POST | /orders | table order: `{ orderType:"dinein", tableToken, items, note, paymentMethod }` (or `tableNumber` when QR ordering is disabled), pre-order: `{ orderType:"preorder", pickupTime, items, ... }`, or hostel delivery: `{ orderType:"delivery", hostelName, items, ... }` (`deliveryPhone` is taken from the logged-in customer) |
 | GET | /orders/mine | my orders |
 | GET | /orders/mine/:id | one order |
 | POST | /orders/mine/:id/items | `{ items }` add items (only while status is `placed`) |
 | PUT | /orders/mine/:id/items | `{ items, note }` replace items (only while `placed`) |
 | PATCH | /orders/mine/:id/cancel | only while `placed` |
-| POST | /orders/mine/:id/reorder | `{ orderType, tableToken or pickupTime }` (`tableNumber` when QR ordering is disabled) one tap reorder, returns `{ order, skipped }` |
+| POST | /orders/mine/:id/reorder | `{ orderType, tableToken or pickupTime or hostelName }` (`tableNumber` when QR ordering is disabled) one tap reorder, returns `{ order, skipped }` |
 
 Each item: `{ menuItemId, variantLabel, quantity, note }`. `note` is the customisation like "no onion, extra spicy". `paymentMethod` is `counter` or `upi`. Prices are always taken from the menu on the server.
 
@@ -61,7 +61,7 @@ Generated images should not be committed to the repository.
 ## Orders (staff)
 | Method | Route | Body |
 |---|---|---|
-| GET | /orders | `?status=placed,preparing&orderType=preorder&date=2026-12-17` (preorders come sorted by pickup time) |
+| GET | /orders | `?status=placed,preparing&orderType=preorder&date=2026-12-17` (`orderType`: `dinein`, `preorder`, `delivery`; preorders come sorted by pickup time) |
 | PATCH | /orders/:id/status | `{ status, paymentMethod? }` |
 
 Status flow: `placed -> preparing -> served -> paid`. `placed` and `preparing` can also go to `cancelled`.
