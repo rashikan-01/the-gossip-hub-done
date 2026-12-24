@@ -1,14 +1,14 @@
 const MenuItem = require("../models/MenuItem");
 const AppError = require("./AppError");
+const { resolveTable } = require("./tableQr");
 const {
-  MAX_TABLES,
   PREORDER_MIN_MINUTES,
   PREORDER_MAX_DAYS,
   MAX_ITEMS_PER_ORDER,
   MAX_QTY_PER_ITEM,
 } = require("../config/constants");
 
-// Checks table number or pickup time
+// Checks table QR token/number or pickup time
 function parseOrderDetails(body) {
   const orderType = body.orderType;
   if (!["dinein", "preorder"].includes(orderType)) {
@@ -16,11 +16,11 @@ function parseOrderDetails(body) {
   }
 
   if (orderType === "dinein") {
-    const table = Number(body.tableNumber);
-    if (!Number.isInteger(table) || table < 1 || table > MAX_TABLES) {
-      throw new AppError(400, `Table number must be between 1 and ${MAX_TABLES}`);
-    }
-    return { orderType, tableNumber: table };
+    const tableNumber = resolveTable({
+      tableToken: body.tableToken,
+      tableNumber: body.tableNumber,
+    });
+    return { orderType, tableNumber };
   }
 
   const pickup = new Date(body.pickupTime);
