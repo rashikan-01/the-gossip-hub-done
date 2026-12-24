@@ -87,6 +87,13 @@ Moving to `paid` adds a loyalty stamp automatically (one per paid order, max one
 | GET | /loyalty/customer/:phone | staff: check a customer at the counter |
 | POST | /loyalty/redeem | staff: `{ phone }` gives one reward |
 
+## Contact inquiries
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| POST | /contact | public | `{ name, phone, message }` (`name`: 2-60 chars, valid 10-digit mobile, `message`: 5-1000 chars). Rate limited to 10 requests per 15 minutes per IP. Status defaults to `new`. |
+| GET | /contact | staff | `?status=new|resolved&page=1&limit=20` (max `limit` 100, newest first) |
+| PATCH | /contact/:id/status | staff | `{ status }` (`new` or `resolved`) |
+
 ## Staff login
 | Method | Route | Body |
 |---|---|---|
