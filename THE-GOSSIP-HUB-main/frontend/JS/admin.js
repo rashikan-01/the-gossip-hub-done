@@ -127,13 +127,15 @@ if (loginForm) {
     setBusy(btn, true, "Logging in…");
     try {
       await API.staffLogin(username, password);
-      location.replace(next);
+      f.dispatchEvent(new CustomEvent("staff-login:success"));
+      setTimeout(() => location.replace(next), Number(f.dataset.successDelay) || 0);
     } catch (err) {
       setBusy(btn, false);
       alertEl.hidden = false;
       alertEl.textContent = err.message;
       f.password.value = "";
       f.password.focus();
+      f.dispatchEvent(new CustomEvent("staff-login:error"));
     }
   });
   return;

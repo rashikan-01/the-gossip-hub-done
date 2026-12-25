@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#38231F" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Staff login · Gossip Hub Staff</title>
+  <title>Admin login · Gossip Hub</title>
   <link rel="icon" href="images/favicon.ico" />
   <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,28 +15,92 @@
   <link rel="stylesheet" href="css/style.css" />
   <script src="JS/api.js" defer></script>
   <script src="JS/admin.js" defer></script>
+  <script src="JS/staff-login.js" defer></script>
 </head>
-<body class="adm-login-body">
-  <main class="adm-login">
-    <div class="adm-login__card">
-      <img src="images/logo-the.png" alt="The Gossip Hub" width="900" height="564" class="adm-login__logo" />
-      <h1 class="card-title">Staff login</h1>
-      <form id="staff-login-form" class="auth-form" novalidate>
-        <div class="field">
-          <label for="st-user">Username</label>
-          <input id="st-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required />
-          <p class="field-error" data-error-for="username"></p>
+<body class="adm-login-body sl-body">
+  <main class="sl-split">
+    <!-- left: brand panel -->
+    <section class="sl-brand" aria-label="The Gossip Hub admin">
+      <div class="sl-brand__top">
+        <span class="sl-brand__logo"><img src="images/logo-the.png" alt="The Gossip Hub" width="900" height="564" /></span>
+        <span class="sl-live"><span class="sl-live__dot"></span>Admin console</span>
+      </div>
+      <div class="sl-brand__bottom">
+        <div class="sl-clock">
+          <span class="sl-clock__time" id="sl-time">--:--</span>
+          <span class="sl-clock__shift"><span id="sl-greet">Hello</span> · <span id="sl-shift">Staff</span></span>
         </div>
-        <div class="field">
-          <label for="st-pass">Password</label>
-          <div class="field-pin field-pass"><input id="st-pass" name="password" type="password" autocomplete="current-password" required /><button type="button" class="pin-toggle" data-pin-toggle aria-controls="st-pass" aria-pressed="false" aria-label="Show password">Show</button></div>
-          <p class="field-error" data-error-for="password"></p>
+        <h2 class="sl-brand__title">Run the <em>hub</em>.</h2>
+      </div>
+    </section>
+
+    <!-- right: form panel -->
+    <section class="sl-panel">
+      <div class="sl-card" id="sl-ticket">
+        <div class="sl-head">
+          <div>
+            <span class="sl-badge">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" /></svg>
+              Admin panel
+            </span>
+            <h1 class="sl-title">Admin login</h1>          </div>
+          <svg class="sl-cup" id="sl-cup" viewBox="0 0 140 130" aria-hidden="true">
+            <defs>
+              <clipPath id="sl-cup-inside"><path d="M28 40 H106 L98 112 Q97 120 89 120 H45 Q37 120 36 112 Z" /></clipPath>
+              <clipPath id="sl-eye-clip"><circle r="9" /></clipPath>
+            </defs>
+            <g class="sl-steam">
+              <path d="M52 30 q-6 -8 0 -16 t0 -14" />
+              <path d="M67 30 q-6 -8 0 -16 t0 -14" />
+              <path d="M82 30 q-6 -8 0 -16 t0 -14" />
+            </g>
+            <path class="sl-cup__handle" d="M104 56 q24 0 22 22 q-2 20 -28 18" />
+            <path class="sl-cup__body" d="M28 40 H106 L98 112 Q97 120 89 120 H45 Q37 120 36 112 Z" />
+            <g clip-path="url(#sl-cup-inside)">
+              <rect class="sl-cup__coffee" id="sl-coffee" x="20" y="122" width="100" height="90" />
+            </g>
+            <rect class="sl-cup__rim" x="23" y="34" width="88" height="9" rx="4.5" />
+            <g class="sl-face">
+              <g class="sl-eye" transform="translate(54 70)">
+                <g class="sl-eye__ball"><circle r="9" class="sl-eye__white" /><circle r="4.5" class="sl-eye__pupil" /></g>
+                <g clip-path="url(#sl-eye-clip)"><rect class="sl-eye__lid" x="-10" y="-10" width="20" height="20" /></g><circle r="9" class="sl-eye__rim" />
+              </g>
+              <g class="sl-eye sl-eye--r" transform="translate(80 70)">
+                <g class="sl-eye__ball"><circle r="9" class="sl-eye__white" /><circle r="4.5" class="sl-eye__pupil" /></g>
+                <g clip-path="url(#sl-eye-clip)"><rect class="sl-eye__lid" x="-10" y="-10" width="20" height="20" /></g><circle r="9" class="sl-eye__rim" />
+              </g>
+              <circle class="sl-blush" cx="44" cy="86" r="5" />
+              <circle class="sl-blush" cx="90" cy="86" r="5" />
+              <path class="sl-mouth" id="sl-mouth" d="M60 90 Q67 97 74 90" />
+            </g>
+          </svg>
         </div>
-        <p class="form-alert" role="alert" hidden></p>
-        <button type="submit" class="btn btn-primary btn-lg w-full">Log in</button>
-      </form>
-      <a href="index.html" class="adm-login__back">← Back to the website</a>
-    </div>
+
+        <form id="staff-login-form" class="auth-form" novalidate>
+          <div class="field">
+            <label for="st-user">Admin username</label>
+            <div class="field-pin sl-field">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
+              <input id="st-user" name="username" type="text" placeholder="e.g. admin" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+            </div>
+            <p class="field-error" data-error-for="username"></p>
+          </div>
+          <div class="field">
+            <label for="st-pass">Password</label>
+            <div class="field-pin field-pass sl-field">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+              <input id="st-pass" name="password" type="password" placeholder="••••••••" autocomplete="current-password" required /><button type="button" class="pin-toggle" data-pin-toggle aria-controls="st-pass" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+            <p class="sl-caps" id="sl-caps" hidden>Caps Lock is on</p>
+            <p class="field-error" data-error-for="password"></p>
+          </div>
+          <p class="form-alert" role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary btn-lg w-full sl-submit">Log in to admin <span aria-hidden="true">→</span></button>
+        </form>
+
+        <a href="index.html" class="adm-login__back">← Back to the website</a>
+      </div>
+    </section>
   </main>
   <div id="toast-root" class="adm-toasts" aria-live="polite"></div>
 </body>
