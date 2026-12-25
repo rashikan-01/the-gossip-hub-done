@@ -44,8 +44,9 @@ const LOCKED_MSG = "The kitchen has already started this order, so it can't be c
 // POST /api/orders
 // { orderType: "dinein", tableNumber: 7, items: [{ menuItemId, variantLabel, quantity, note }], note, paymentMethod }
 // { orderType: "preorder", pickupTime: "2026-12-18T13:30:00+05:30", items: [...] }
+// { orderType: "delivery", hostelName: "Block A", items: [...] }
 exports.createOrder = asyncHandler(async (req, res) => {
-  const details = parseOrderDetails(req.body);
+  const details = parseOrderDetails(req.body, req.customer);
   const paymentMethod = req.body.paymentMethod || "counter";
   if (!PAYMENT_METHODS.includes(paymentMethod)) {
     throw new AppError(400, "paymentMethod must be counter or upi");
@@ -115,11 +116,11 @@ exports.cancelMyOrder = asyncHandler(async (req, res) => {
   res.json(order);
 });
 
-// POST /api/orders/mine/:id/reorder   { orderType, tableNumber | pickupTime }
+// POST /api/orders/mine/:id/reorder   { orderType, tableNumber | pickupTime | hostelName }
 // One tap reorder: copies the items of a past order with today's prices.
 exports.reorder = asyncHandler(async (req, res) => {
   const past = await findMyOrder(req);
-  const details = parseOrderDetails(req.body);
+  const details = parseOrderDetails(req.body, req.customer);
   await checkNotTooManyOpenOrders(req.customer._id);
 
   const menu = await MenuItem.find({ _id: { $in: past.items.map((i) => i.menuItem) } });
@@ -165,7 +166,7 @@ exports.listOrders = asyncHandler(async (req, res) => {
     filter.status = { $in: list };
   }
   if (req.query.orderType) {
-    if (!["dinein", "preorder"].includes(req.query.orderType)) {
+    if (!["dinein", "preorder", "delivery"].includes(req.query.orderType)) {
       throw new AppError(400, "Invalid orderType");
     }
     filter.orderType = req.query.orderType;

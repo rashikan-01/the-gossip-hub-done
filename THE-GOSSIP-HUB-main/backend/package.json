@@ -4,10 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test",
     "dev": "nodemon server.js",
     "seed": "node scripts/seedMenu.js",
-    "create-owner": "node scripts/createOwner.js"
+    "create-owner": "node scripts/createOwner.js",
+    "qr": "qrcode"
   },
   "repository": {
     "type": "git",
@@ -31,6 +32,7 @@
     "mongoose": "^9.13.6"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "qrcode": "^1.5.4"
   }
 }
