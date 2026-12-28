@@ -160,6 +160,8 @@
     /* ── customer extras ── */
     myLoyalty: () => request("/loyalty/me", { auth: C }),
     myFavourites: () => request("/customers/me/favourites", { auth: C }),
+    addFavourite: (id) => request(`/customers/me/favourites/${encodeURIComponent(id)}`, { method: "POST", auth: C }),
+    removeFavourite: (id) => request(`/customers/me/favourites/${encodeURIComponent(id)}`, { method: "DELETE", auth: C }),
     submitRating: (rating) => request("/ratings", { method: "POST", body: rating, auth: C }),
 
     /* ── staff ── */
