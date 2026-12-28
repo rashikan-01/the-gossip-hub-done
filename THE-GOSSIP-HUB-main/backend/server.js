@@ -1,10 +1,10 @@
 require("dotenv").config();
 const express = require("express");
-const path = require("path");
 const mongoose = require("mongoose");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 const errorHandler = require("./middleware/errorHandler");
+const { buildCorsOptions } = require("./config/cors");
 
 if (!process.env.DB_URL) {
   console.error("DB_URL is missing in .env");
@@ -15,18 +15,19 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
   process.exit(1);
 }
 
+let corsOptions;
+try {
+  corsOptions = buildCorsOptions(process.env);
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+
 const app = express();
 
 app.set("trust proxy", 1); // needed on Render so rate limiting sees the real user IP
 
-// CLIENT_URL = website link(s), comma separated. If empty, any website can call the API (fine only for local testing).
-app.use(
-  cors({
-    origin: process.env.CLIENT_URL
-      ? process.env.CLIENT_URL.split(",").map((s) => s.trim())
-      : true,
-  })
-);
+app.use(cors(corsOptions));
 app.use(express.json({ limit: "100kb" }));
 
 // Slows down PIN / password guessing
@@ -42,9 +43,6 @@ app.use("/api/auth/register", loginLimiter);
 app.use("/api/staff/login", loginLimiter);
 
 app.get("/api/health", (req, res) => res.json({ message: "Gossip Hub API is running" }));
-
-// Serve static frontend files
-app.use(express.static(path.join(__dirname, "..")));
 
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/staff", require("./routes/staffRoutes"));
