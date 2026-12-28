@@ -184,8 +184,6 @@
       saveSession(S, data.token, data.staff);
       return data;
     },
-    findCustomer: (phone) => request(`/loyalty/customer/${encodeURIComponent(phone)}`, { auth: S }),
-    resetCustomerPin: (phone) => request("/staff/customers/reset-pin", { method: "POST", body: { phone }, auth: S }),
     gameScores: (params) => request(`/game/scores${q(params)}`, { auth: S }),
     resetNickname: (id) => request(`/game/scores/${encodeURIComponent(id)}/reset-nickname`, { method: "PATCH", auth: S }),
     deleteGameScore: (id) => request(`/game/scores/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),
@@ -193,7 +191,6 @@
     /* ── owner ── */
     listStaff: () => request("/staff", { auth: S }),
     createStaff: (username) => request("/staff", { method: "POST", body: { username }, auth: S }),
-    resetStaffPassword: (id) => request(`/staff/${encodeURIComponent(id)}/reset-password`, { method: "POST", auth: S }),
     deleteStaff: (id) => request(`/staff/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),
 
     staffOrders: (params) => request(`/orders${q(params)}`, { auth: S }),

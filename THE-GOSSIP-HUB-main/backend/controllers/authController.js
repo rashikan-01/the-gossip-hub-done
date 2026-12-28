@@ -81,7 +81,7 @@ exports.changePin = asyncHandler(async (req, res) => {
   const customer = await Customer.findByIdAndUpdate(
     me._id,
     {
-      $set: { pinHash: await bcrypt.hash(newPin, 10), pinIsTemporary: false },
+      $set: { pinHash: await bcrypt.hash(newPin, 10) },
       $inc: { tokenVersion: 1 }, // logs out every other session
     },
     { returnDocument: "after" }

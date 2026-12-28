@@ -1,11 +1,9 @@
 const bcrypt = require("bcryptjs");
-const Customer = require("../models/Customer");
 const Staff = require("../models/Staff");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const signToken = require("../utils/token");
-const { normalizePhone } = require("../utils/phone");
-const { makeTemporaryPin, makeTemporaryPassword, checkNewPassword } = require("../utils/credentials");
+const { makeTemporaryPassword, checkNewPassword } = require("../utils/credentials");
 
 const publicStaff = (s) => ({
   id: s._id,
@@ -40,22 +38,6 @@ exports.changePassword = asyncHandler(async (req, res) => {
   res.json({ token: signToken(staff._id, "staff", "12h", staff.tokenVersion), staff: publicStaff(staff) });
 });
 
-// POST /api/staff/customers/reset-pin   { phone }   -> temporary PIN, shown only once
-exports.resetCustomerPin = asyncHandler(async (req, res) => {
-  const temporaryPin = makeTemporaryPin();
-  const customer = await Customer.findOneAndUpdate(
-    { phone: normalizePhone(req.body && req.body.phone) },
-    {
-      $set: { pinHash: await bcrypt.hash(temporaryPin, 10), pinIsTemporary: true, failedAttempts: 0 },
-      $unset: { lockUntil: 1 },
-      $inc: { tokenVersion: 1 },
-    },
-    { returnDocument: "after" }
-  );
-  if (!customer) throw new AppError(404, "Customer not found");
-  res.json({ name: customer.name, phone: customer.phone, temporaryPin });
-});
-
 /* ---------------- OWNER ---------------- */
 
 // GET /api/staff
@@ -80,21 +62,6 @@ exports.createStaff = asyncHandler(async (req, res) => {
     role: "staff", // owners are only created with the create-owner script
   });
   res.status(201).json({ staff: publicStaff(staff), temporaryPassword });
-});
-
-// POST /api/staff/:id/reset-password
-exports.resetStaffPassword = asyncHandler(async (req, res) => {
-  const temporaryPassword = makeTemporaryPassword();
-  const staff = await Staff.findOneAndUpdate(
-    { _id: req.params.id, role: "staff" },
-    {
-      $set: { passwordHash: await bcrypt.hash(temporaryPassword, 12), passwordIsTemporary: true },
-      $inc: { tokenVersion: 1 },
-    },
-    { returnDocument: "after" }
-  );
-  if (!staff) throw new AppError(404, "Staff account not found");
-  res.json({ staff: publicStaff(staff), temporaryPassword });
 });
 
 // DELETE /api/staff/:id   -> access ends immediately; owner accounts can't be removed here

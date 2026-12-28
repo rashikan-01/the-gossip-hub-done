@@ -255,7 +255,6 @@ function accountPage() {
             <p class="muted">${esc(fmtPhone(me && me.phone))}</p>
           </div>
         </div>
-        ${me && me.pinIsTemporary ? `<p class="form-notice">You're using a temporary PIN. Please choose your own with “Change PIN”.</p>` : ""}
         <dl class="acc-dl">
           <div><dt>Mobile</dt><dd>${esc(fmtPhone(me && me.phone))}</dd></div>
           <div><dt>Member since</dt><dd>${me && me.createdAt ? esc(fmtDate(me.createdAt)) : "—"}</dd></div>
@@ -444,7 +443,7 @@ function accountPage() {
     dlg.innerHTML = `
       <form class="gh-dialog__form" novalidate>
         <h2 class="card-title" id="cp-title">Change PIN</h2>
-        ${field("currentPin", me && me.pinIsTemporary ? "Temporary PIN" : "Current PIN", "current-password")}
+        ${field("currentPin", "Current PIN", "current-password")}
         ${field("pin", "New PIN", "new-password")}
         ${field("pin2", "New PIN again", "new-password")}
         <p class="muted small">You'll be logged out on your other devices.</p>

@@ -12,8 +12,6 @@ Errors always look like: `{ "message": "what went wrong" }`
 | GET | /auth/me | | customer token |
 | PATCH | /auth/pin | `{ currentPin, newPin }` | customer token. Returns a new `{ token, customer }`; every older token stops working. A wrong current PIN is `400` |
 
-Forgotten PIN: staff reset it (see Staff accounts). `customer.pinIsTemporary` is `true` until the customer changes it.
-
 ## Menu
 | Method | Route | Who | Notes |
 |---|---|---|---|
@@ -126,11 +124,8 @@ Seed initial frontend content with `npm run seed-cafe` (uses `data/cafeData.js`;
 | Method | Route | Who | Notes |
 |---|---|---|---|
 | PATCH | /staff/password | staff | `{ currentPassword, newPassword }` (8+ characters). Returns a new `{ token, staff }` |
-| POST | /staff/customers/reset-pin | staff | `{ phone }` returns `{ name, phone, temporaryPin }`, and unlocks the account |
 | GET | /staff | owner | all staff accounts |
 | POST | /staff | owner | `{ username }` creates a `staff` account, returns `{ staff, temporaryPassword }` |
-| POST | /staff/:id/reset-password | owner | returns `{ staff, temporaryPassword }` (not for owner accounts) |
 | DELETE | /staff/:id | owner | not for owner accounts |
 
-Temporary PINs and passwords are returned only once. Any change or reset logs out that account's other sessions.
-An owner who forgot their password runs `npm run reset-owner -- <username>` on the server.
+The temporary password is returned only once. Changing a PIN or password logs out that account's other sessions.

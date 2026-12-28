@@ -10,7 +10,6 @@
     "seed": "node scripts/seedMenu.js",
     "seed-cafe": "node scripts/seedCafe.js",
     "create-owner": "node scripts/createOwner.js",
-    "reset-owner": "node scripts/resetOwnerPassword.js",
     "qr": "qrcode"
   },
   "repository": {

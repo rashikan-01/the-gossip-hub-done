@@ -6,8 +6,6 @@ const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 const isValidPin = (pin) => typeof pin === "string" && /^\d{4,6}$/.test(pin);
 
-const makeTemporaryPin = () => String(crypto.randomInt(0, 1000000)).padStart(6, "0");
-
 function makeTemporaryPassword() {
   const chars = Array.from({ length: 12 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join("");
   return chars.match(/.{4}/g).join("-");
@@ -21,4 +19,4 @@ function checkNewPassword(password) {
   if (Buffer.byteLength(password, "utf8") > 72) throw new AppError(400, "New password is too long");
 }
 
-module.exports = { isValidPin, makeTemporaryPin, makeTemporaryPassword, checkNewPassword };
+module.exports = { isValidPin, makeTemporaryPassword, checkNewPassword };

@@ -19,7 +19,7 @@ function readToken(req, expectedRole) {
   return payload;
 }
 
-// Tokens made before a PIN / password change or reset stop working.
+// Tokens made before a PIN / password change stop working.
 function checkTokenVersion(payload, account) {
   if ((payload.v || 0) !== (account.tokenVersion || 0)) {
     throw new AppError(401, "Session expired, please log in again");

@@ -98,7 +98,7 @@ function confirmDialog(title, message, okLabel = "Confirm", danger = false, noLa
   });
 }
 
-/** Shows a temporary PIN / password. The server never returns it again. */
+/** Shows a new account's temporary password. The server never returns it again. */
 function secretDialog(title, intro, secret) {
   const dlg = document.createElement("dialog");
   dlg.className = "gh-dialog";
@@ -107,7 +107,7 @@ function secretDialog(title, intro, secret) {
       <h2 class="card-title">${esc(title)}</h2>
       <p class="muted">${esc(intro)}</p>
       <p class="adm-secret" data-secret>${esc(secret)}</p>
-      <p class="muted small">This is shown only once. If it gets lost, just reset it again.</p>
+      <p class="muted small">This is shown only once. If it gets lost, remove the account and add it again.</p>
       <div class="gh-dialog__actions">
         <button type="button" class="btn btn-secondary" data-copy>Copy</button>
         <button class="btn btn-primary">Done</button>
@@ -210,7 +210,6 @@ const VIEWS = {
   menu: { title: "Menu management", render: menuView },
   ratings: { title: "Customer ratings", render: ratingsView },
   leaderboard: { title: "Game leaderboard", render: leaderboardView },
-  pins: { title: "Customer PIN reset", render: pinsView },
   account: { title: staff.role === "owner" ? "Staff accounts" : "My account", render: accountView },
 };
 let current = null;
@@ -814,51 +813,7 @@ function leaderboardView() {
   load();
 }
 
-/* ═══════════════ F. CUSTOMER PIN RESET ═══════════════ */
-function pinsView() {
-  view.innerHTML = `
-    <section class="adm-panel adm-narrow">
-      <p>For customers who forgot their PIN or are locked out. <strong>Check it's really them first</strong>: call the number and see their phone ring.</p>
-      <form class="adm-inline" data-find novalidate>
-        <div class="field"><label for="pin-phone">Customer's mobile number</label><input id="pin-phone" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="98765 43210" /></div>
-        <button type="submit" class="btn btn-primary">Find</button>
-      </form>
-      <div data-result aria-live="polite"></div>
-    </section>`;
-  const result = $("[data-result]", view);
-  let found = null;
-  view.onsubmit = async (e) => {
-    e.preventDefault();
-    const btn = $('button[type="submit"]', e.target);
-    const phone = e.target.phone.value.trim();
-    found = null;
-    if (!phone) { result.innerHTML = `<p class="form-alert">Enter a mobile number.</p>`; return; }
-    setBusy(btn, true, "Finding…");
-    try {
-      found = await API.findCustomer(phone);
-      result.innerHTML = `<div class="adm-list__row"><span class="adm-list__main"><strong>${esc(found.name)}</strong><span class="muted small">${esc(found.phone)}</span></span><button type="button" class="btn btn-primary btn-sm" data-reset>Reset PIN</button></div>`;
-    } catch (err) {
-      result.innerHTML = `<p class="form-alert">${esc(err.message)}</p>`;
-    }
-    setBusy(btn, false);
-  };
-  view.onclick = async (e) => {
-    const b = e.target.closest("[data-reset]");
-    if (!b || !found) return;
-    const c = found;
-    if (!(await confirmDialog("Reset this PIN?", `${esc(c.name)}'s old PIN stops working and they're logged out everywhere.`, "Reset PIN", false, "Cancel"))) return;
-    setBusy(b, true, "Resetting…");
-    try {
-      const r = await API.resetCustomerPin(c.phone);
-      secretDialog("Temporary PIN", `Give this to ${r.name}. They can log in with it and choose their own PIN under My account.`, r.temporaryPin);
-    } catch (err) { flash(err.message, "error"); }
-    setBusy(b, false);
-  };
-  view.onchange = view.oninput = null;
-  VIEWS.pins.refresh = null;
-}
-
-/* ═══════════════ G. STAFF ACCOUNTS / MY ACCOUNT ═══════════════ */
+/* ═══════════════ F. STAFF ACCOUNTS / MY ACCOUNT ═══════════════ */
 function accountView() {
   const isOwner = staff.role === "owner";
   let list = [];
@@ -867,7 +822,7 @@ function accountView() {
     ${isOwner ? `
     <section class="adm-panel adm-narrow">
       <h2 class="card-title">Staff</h2>
-      <p class="muted small">Staff can manage orders, the menu, ratings, the leaderboard and customer PINs. Only owners can manage staff.</p>
+      <p class="muted small">Staff can manage orders, the menu, ratings and the leaderboard. Only owners can manage staff.</p>
       <div data-staff-list>${stateBox("Loading…", { spinner: true })}</div>
       <form class="adm-inline" data-add-staff novalidate>
         <div class="field"><label for="ns-user">New staff username</label><input id="ns-user" name="username" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. riya" /></div>
@@ -897,7 +852,7 @@ function accountView() {
       el.innerHTML = `<ul class="adm-list">${list.map((s) => `
         <li class="adm-list__row" data-id="${esc(s.id)}">
           <span class="adm-list__main"><strong>${esc(s.username)}</strong><span class="muted small">${s.role === "owner" ? "Owner" : "Staff"}${s.passwordIsTemporary ? " · temporary password not changed yet" : ""}</span></span>
-          ${s.role === "staff" ? `<span class="adm-list__actions"><button type="button" class="btn btn-secondary btn-sm" data-reset>Reset password</button><button type="button" class="btn btn-ghost-danger btn-sm" data-remove>Remove</button></span>` : ""}
+          ${s.role === "staff" ? `<span class="adm-list__actions"><button type="button" class="btn btn-ghost-danger btn-sm" data-remove>Remove</button></span>` : ""}
         </li>`).join("")}</ul>`;
     } catch (err) {
       const el = $("[data-staff-list]", view);
@@ -908,22 +863,13 @@ function accountView() {
   view.onclick = async (e) => {
     if (e.target.closest("[data-retry]")) return load();
     const li = e.target.closest("[data-id]");
-    const reset = e.target.closest("[data-reset]");
-    const remove = e.target.closest("[data-remove]");
-    if (!li || !(reset || remove)) return;
+    if (!li || !e.target.closest("[data-remove]")) return;
     const s = list.find((x) => x.id === li.dataset.id);
-    const ok = reset
-      ? await confirmDialog("Reset this password?", `${esc(s.username)}'s old password stops working and they're logged out.`, "Reset password", false, "Cancel")
-      : await confirmDialog("Remove this account?", `${esc(s.username)} will lose access straight away.`, "Remove", true);
+    const ok = await confirmDialog("Remove this account?", `${esc(s.username)} will lose access straight away.`, "Remove", true);
     if (!ok) return;
     try {
-      if (reset) {
-        const r = await API.resetStaffPassword(s.id);
-        secretDialog("Temporary password", `Give this to ${s.username}.`, r.temporaryPassword);
-      } else {
-        await API.deleteStaff(s.id);
-        flash(`${s.username} removed`);
-      }
+      await API.deleteStaff(s.id);
+      flash(`${s.username} removed`);
     } catch (err) { flash(err.message, "error"); }
     load();
   };

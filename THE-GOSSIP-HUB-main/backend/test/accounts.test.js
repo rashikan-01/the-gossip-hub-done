@@ -11,7 +11,7 @@ const Customer = require("../models/Customer");
 const GameScore = require("../models/GameScore");
 const signToken = require("../utils/token");
 const errorHandler = require("../middleware/errorHandler");
-const { makeTemporaryPin, makeTemporaryPassword, checkNewPassword } = require("../utils/credentials");
+const { makeTemporaryPassword, checkNewPassword } = require("../utils/credentials");
 
 const ID = new mongoose.Types.ObjectId();
 let server, base;
@@ -46,7 +46,6 @@ async function call(method, path, { token, body } = {}) {
 describe("temporary credentials", () => {
   it("have the documented shape", () => {
     for (let i = 0; i < 50; i++) {
-      assert.match(makeTemporaryPin(), /^\d{6}$/);
       assert.match(makeTemporaryPassword(), /^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
     }
   });
@@ -59,7 +58,7 @@ describe("temporary credentials", () => {
 });
 
 describe("token versions", () => {
-  it("rejects tokens from before a reset and accepts current ones", async () => {
+  it("rejects tokens from before a change and accepts current ones", async () => {
     mock.method(Customer, "findById", () => doc({ _id: ID, tokenVersion: 2 }));
     assert.equal((await call("GET", "/auth/me", { token: signToken(ID, "customer", "1h", 1) })).status, 401);
     assert.equal((await call("GET", "/auth/me", { token: signToken(ID, "customer", "1h", 2) })).status, 200);
@@ -74,26 +73,23 @@ describe("permissions", () => {
   it("keeps staff management owner-only", async () => {
     asStaff("staff");
     const token = signToken(ID, "staff", "1h");
-    for (const [m, p] of [["GET", "/staff"], ["POST", "/staff"], ["POST", `/staff/${ID}/reset-password`], ["DELETE", `/staff/${ID}`]]) {
+    for (const [m, p] of [["GET", "/staff"], ["POST", "/staff"], ["DELETE", `/staff/${ID}`]]) {
       assert.equal((await call(m, p, { token })).status, 403, `${m} ${p}`);
       assert.equal((await call(m, p)).status, 401, `${m} ${p} without a token`);
     }
   });
-  it("keeps moderation and PIN resets away from customers", async () => {
+  it("keeps moderation away from customers", async () => {
     const token = signToken(ID, "customer", "1h");
-    for (const [m, p] of [["GET", "/game/scores"], ["DELETE", `/game/scores/${ID}`], ["PATCH", `/game/scores/${ID}/reset-nickname`], ["POST", "/staff/customers/reset-pin"]]) {
+    for (const [m, p] of [["GET", "/game/scores"], ["DELETE", `/game/scores/${ID}`], ["PATCH", `/game/scores/${ID}/reset-nickname`]]) {
       assert.equal((await call(m, p, { token })).status, 403, `${m} ${p}`);
     }
   });
-  it("only ever targets role staff when deleting or resetting", async () => {
+  it("only ever targets role staff when deleting", async () => {
     asStaff("owner");
     const del = mock.method(Staff, "findOneAndDelete", async () => null);
-    const upd = mock.method(Staff, "findOneAndUpdate", async () => null);
     const token = signToken(ID, "staff", "1h");
     assert.equal((await call("DELETE", `/staff/${ID}`, { token })).status, 404);
-    assert.equal((await call("POST", `/staff/${ID}/reset-password`, { token })).status, 404);
     assert.equal(del.mock.calls[0].arguments[0].role, "staff");
-    assert.equal(upd.mock.calls[0].arguments[0].role, "staff");
   });
 });
 
