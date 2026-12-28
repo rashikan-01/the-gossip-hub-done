@@ -94,6 +94,14 @@ Moving to `paid` adds a loyalty stamp automatically (one per paid order, max one
 | GET | /contact | staff | `?status=new|resolved&page=1&limit=20` (max `limit` 100, newest first) |
 | PATCH | /contact/:id/status | staff | `{ status }` (`new` or `resolved`) |
 
+## Cafe info
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| GET | /cafe | public | returns the singleton cafe info document (`404` if not yet seeded/created) |
+| PUT | /cafe | owner | creates or replaces the singleton cafe info (`name`, `headline` required; `tagline`, `story` paragraphs array, `openingHours` informational only, `address`, `contact: { phone, email, mapEmbedUrl, mapLink }`, `social: { instagramHandle, instagramUrl, facebookUrl }`). Omitted optional fields reset to `null` (or `[]` for `story`). URLs must use HTTPS. |
+
+Seed initial frontend content with `npm run seed-cafe` (uses `data/cafeData.js`; missing real details stay `null`).
+
 ## Staff login
 | Method | Route | Body |
 |---|---|---|
