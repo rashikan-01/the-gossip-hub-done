@@ -10,6 +10,9 @@ Errors always look like: `{ "message": "what went wrong" }`
 | POST | /auth/register | `{ name, phone, pin }` | pin is 4 to 6 digits. Returns `{ token, customer }` |
 | POST | /auth/login | `{ phone, pin }` | 5 wrong tries locks the account for 15 minutes |
 | GET | /auth/me | | customer token |
+| PATCH | /auth/pin | `{ currentPin, newPin }` | customer token. Returns a new `{ token, customer }`; every older token stops working. A wrong current PIN is `400` |
+
+Forgotten PIN: staff reset it (see Staff accounts). `customer.pinIsTemporary` is `true` until the customer changes it.
 
 ## Menu
 | Method | Route | Who | Notes |
@@ -104,6 +107,7 @@ Moving to `paid` adds a loyalty stamp automatically (one per paid order, max one
 ### Client integration notes
 - Fetch `GET /api/game/leaderboard` publicly to render the top 10 table.
 - For logged-in customers, call `GET /api/game/mine` to show their personal best (treat `404` as "not played yet").
+- Moderation (staff): `GET /game/scores?limit=50` lists entries with `id` and the customer's name and phone, `PATCH /game/scores/:id/reset-nickname` replaces the nickname with "Bean Catcher", `DELETE /game/scores/:id` removes the entry.
 - When a round ends, send `POST /api/game/score` with `Authorization: Bearer <customerToken>` and `{ nickname, score }`; handle `429` politely if rate-limited, then refresh the leaderboard when `isNewBest` is `true`.
 ## Cafe info
 | Method | Route | Who | Notes |
@@ -117,3 +121,16 @@ Seed initial frontend content with `npm run seed-cafe` (uses `data/cafeData.js`;
 | Method | Route | Body |
 |---|---|---|
 | POST | /staff/login | `{ username, password }` returns `{ token, staff }` |
+
+## Staff accounts
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| PATCH | /staff/password | staff | `{ currentPassword, newPassword }` (8+ characters). Returns a new `{ token, staff }` |
+| POST | /staff/customers/reset-pin | staff | `{ phone }` returns `{ name, phone, temporaryPin }`, and unlocks the account |
+| GET | /staff | owner | all staff accounts |
+| POST | /staff | owner | `{ username }` creates a `staff` account, returns `{ staff, temporaryPassword }` |
+| POST | /staff/:id/reset-password | owner | returns `{ staff, temporaryPassword }` (not for owner accounts) |
+| DELETE | /staff/:id | owner | not for owner accounts |
+
+Temporary PINs and passwords are returned only once. Any change or reset logs out that account's other sessions.
+An owner who forgot their password runs `npm run reset-owner -- <username>` on the server.

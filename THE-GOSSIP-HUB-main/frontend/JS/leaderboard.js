@@ -110,8 +110,14 @@ async function save(nickname) {
 }
 
 /** Decide what to do with the pending score: save it, ask for a nickname or ask to log in. */
-function handlePending() {
+async function handlePending() {
   if (!pending) return;
+  const wasLoggedIn = API.isCustomer();
+  await loadMine(); // staff may have changed the nickname or removed the score since the page opened
+  if (wasLoggedIn && !API.isCustomer()) {
+    renderBoard();
+    return renderSave("Your session has ended.", true);
+  }
   if (API.isCustomer() && mine) {
     if (pending <= mine.bestScore) {
       setPending(0);

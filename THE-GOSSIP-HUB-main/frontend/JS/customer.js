@@ -102,7 +102,7 @@ document.addEventListener("click", (e) => {
 /* PIN and phone fields only take digits. */
 document.addEventListener("input", (e) => {
   const t = e.target;
-  if (t.matches('input[name="pin"], input[name="pin2"]')) t.value = t.value.replace(/\D/g, "").slice(0, 6);
+  if (t.matches('input[name="pin"], input[name="pin2"], input[name="currentPin"]')) t.value = t.value.replace(/\D/g, "").slice(0, 6);
   if (t.matches('input[type="tel"]')) t.value = t.value.replace(/[^\d]/g, "").slice(0, 10);
 });
 
@@ -255,6 +255,7 @@ function accountPage() {
             <p class="muted">${esc(fmtPhone(me && me.phone))}</p>
           </div>
         </div>
+        ${me && me.pinIsTemporary ? `<p class="form-notice">You're using a temporary PIN. Please choose your own with “Change PIN”.</p>` : ""}
         <dl class="acc-dl">
           <div><dt>Mobile</dt><dd>${esc(fmtPhone(me && me.phone))}</dd></div>
           <div><dt>Member since</dt><dd>${me && me.createdAt ? esc(fmtDate(me.createdAt)) : "—"}</dd></div>
@@ -262,6 +263,7 @@ function accountPage() {
         </dl>
         <div class="acc-actions">
           <a href="order.html" class="btn btn-primary">Order now</a>
+          <button type="button" class="btn btn-secondary" data-change-pin>Change PIN</button>
           <button type="button" class="btn btn-secondary" data-logout>Log out</button>
         </div>
       </article>`;
@@ -425,6 +427,57 @@ function accountPage() {
         setBusy(btn, false);
         alertEl.hidden = false;
         alertEl.textContent = err.message;
+      }
+    });
+    dlg.showModal();
+  }
+
+  function pinDialog() {
+    const dlg = document.createElement("dialog");
+    dlg.className = "gh-dialog";
+    dlg.setAttribute("aria-labelledby", "cp-title");
+    const field = (name, label, auto) => `
+      <div class="field">
+        <label for="cp-${name}">${label}</label>
+        <input id="cp-${name}" name="${name}" type="password" inputmode="numeric" autocomplete="${auto}" maxlength="6" placeholder="4–6 digits" />
+      </div>`;
+    dlg.innerHTML = `
+      <form class="gh-dialog__form" novalidate>
+        <h2 class="card-title" id="cp-title">Change PIN</h2>
+        ${field("currentPin", me && me.pinIsTemporary ? "Temporary PIN" : "Current PIN", "current-password")}
+        ${field("pin", "New PIN", "new-password")}
+        ${field("pin2", "New PIN again", "new-password")}
+        <p class="muted small">You'll be logged out on your other devices.</p>
+        <p class="form-alert" role="alert" hidden></p>
+        <div class="gh-dialog__actions">
+          <button type="button" class="btn btn-secondary" data-close>Close</button>
+          <button type="submit" class="btn btn-primary">Save PIN</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dlg);
+    const f = $("form", dlg);
+    const alertEl = $(".form-alert", f);
+    const fail = (name, msg) => { alertEl.hidden = false; alertEl.textContent = msg; f[name].focus(); };
+    $("[data-close]", f).addEventListener("click", () => dlg.close());
+    dlg.addEventListener("close", () => dlg.remove());
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const cur = f.currentPin.value, pin = f.pin.value;
+      if (!/^\d{4,6}$/.test(cur)) return fail("currentPin", "Enter your current PIN.");
+      if (!/^\d{4,6}$/.test(pin)) return fail("pin", "The new PIN must be 4 to 6 digits.");
+      if (/^(\d)\1+$/.test(pin)) return fail("pin", "Pick a PIN that isn't one digit repeated.");
+      if (pin !== f.pin2.value) return fail("pin2", "The new PINs don't match.");
+      const btn = $('button[type="submit"]', f);
+      setBusy(btn, true, "Saving…");
+      try {
+        const { customer } = await API.changePin(cur, pin);
+        me = customer;
+        dlg.close();
+        flash("Your PIN was changed.");
+        render();
+      } catch (err) {
+        setBusy(btn, false);
+        fail("currentPin", err.message);
       }
     });
     dlg.showModal();
@@ -596,6 +649,7 @@ function accountPage() {
     if (t.closest("[data-refresh]")) return load();
     const tb = t.closest("[data-tab]");
     if (tb) { tab = tb.dataset.tab; return render(); }
+    if (t.closest("[data-change-pin]")) return pinDialog();
     if (t.closest("[data-logout]")) {
       API.logout();
       return location.replace("login.html?msg=loggedout");

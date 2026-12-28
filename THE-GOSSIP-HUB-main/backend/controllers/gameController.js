@@ -88,3 +88,42 @@ exports.getMyScore = asyncHandler(async (req, res) => {
   if (!doc) throw new AppError(404, "No score saved yet");
   res.json(formatMine(doc));
 });
+
+/* ---------------- STAFF MODERATION ---------------- */
+
+const NEUTRAL_NICKNAME = "Bean Catcher";
+const forStaff = (d) => ({
+  id: d._id,
+  nickname: d.nickname,
+  bestScore: d.bestScore,
+  updatedAt: d.updatedAt,
+  customer: d.customer ? { name: d.customer.name, phone: d.customer.phone } : null,
+});
+
+// GET /api/game/scores?limit=50   (staff) -> same order as the public leaderboard, with who it is
+exports.listScores = asyncHandler(async (req, res) => {
+  const limit = Math.min(Math.max(Math.floor(Number(req.query.limit)) || 50, 1), 100);
+  const rows = await GameScore.find()
+    .populate("customer", "name phone")
+    .sort({ bestScore: -1, updatedAt: 1, _id: 1 })
+    .limit(limit);
+  res.json(rows.map(forStaff));
+});
+
+// PATCH /api/game/scores/:id/reset-nickname   (staff) -> keeps the score, replaces a rude name
+exports.resetNickname = asyncHandler(async (req, res) => {
+  const row = await GameScore.findByIdAndUpdate(
+    req.params.id,
+    { $set: { nickname: NEUTRAL_NICKNAME } },
+    { returnDocument: "after", timestamps: false } // updatedAt breaks ties, so leave it alone
+  ).populate("customer", "name phone");
+  if (!row) throw new AppError(404, "Score not found");
+  res.json(forStaff(row));
+});
+
+// DELETE /api/game/scores/:id   (staff)
+exports.deleteScore = asyncHandler(async (req, res) => {
+  const row = await GameScore.findByIdAndDelete(req.params.id);
+  if (!row) throw new AppError(404, "Score not found");
+  res.json({ message: "Score removed" });
+});

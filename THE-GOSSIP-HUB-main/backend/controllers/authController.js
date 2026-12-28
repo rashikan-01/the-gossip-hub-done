@@ -5,6 +5,7 @@ const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const signToken = require("../utils/token");
 const { normalizePhone, isValidPhone } = require("../utils/phone");
+const { isValidPin } = require("../utils/credentials");
 const { FAILED_LOGIN_LIMIT, LOCK_MINUTES } = require("../config/constants");
 
 // POST /api/auth/register   { name, phone, pin }
@@ -57,12 +58,36 @@ exports.login = asyncHandler(async (req, res) => {
     { _id: customer._id },
     { $set: { failedAttempts: 0 }, $unset: { lockUntil: 1 } }
   );
-  res.json({ token: signToken(customer._id, "customer", "30d"), customer });
+  res.json({ token: signToken(customer._id, "customer", "30d", customer.tokenVersion), customer });
 });
 
 // GET /api/auth/me
 exports.me = asyncHandler(async (req, res) => {
   res.json(req.customer);
+});
+
+// PATCH /api/auth/pin   { currentPin, newPin }
+exports.changePin = asyncHandler(async (req, res) => {
+  const currentPin = String((req.body && req.body.currentPin) || "");
+  const newPin = String((req.body && req.body.newPin) || "");
+  const me = await Customer.findById(req.customer._id).select("+pinHash");
+  // 400, not 401: the session is fine, only the typed PIN is wrong
+  if (!me || !(await bcrypt.compare(currentPin, me.pinHash))) {
+    throw new AppError(400, "Your current PIN is wrong");
+  }
+  if (!isValidPin(newPin)) throw new AppError(400, "PIN must be 4 to 6 digits");
+  if (newPin === currentPin) throw new AppError(400, "Choose a PIN different from the current one");
+
+  const customer = await Customer.findByIdAndUpdate(
+    me._id,
+    {
+      $set: { pinHash: await bcrypt.hash(newPin, 10), pinIsTemporary: false },
+      $inc: { tokenVersion: 1 }, // logs out every other session
+    },
+    { returnDocument: "after" }
+  );
+  if (!customer) throw new AppError(404, "Account not found");
+  res.json({ token: signToken(customer._id, "customer", "30d", customer.tokenVersion), customer });
 });
 
 // POST /api/staff/login   { username, password }
@@ -75,7 +100,7 @@ exports.staffLogin = asyncHandler(async (req, res) => {
   if (!ok) throw new AppError(401, "Wrong username or password");
 
   res.json({
-    token: signToken(staff._id, "staff", "12h"),
-    staff: { id: staff._id, username: staff.username, role: staff.role },
+    token: signToken(staff._id, "staff", "12h", staff.tokenVersion),
+    staff: { id: staff._id, username: staff.username, role: staff.role, passwordIsTemporary: Boolean(staff.passwordIsTemporary) },
   });
 });

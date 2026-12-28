@@ -147,6 +147,12 @@
       return c;
     },
 
+    async changePin(currentPin, newPin) {
+      const data = await request("/auth/pin", { method: "PATCH", body: { currentPin, newPin }, auth: C });
+      saveSession(C, data.token, data.customer);
+      return data;
+    },
+
     /* ── customer orders ── */
     placeOrder: (order) => request("/orders", { method: "POST", body: order, auth: C }),
     myOrders: () => request("/orders/mine", { auth: C }),
@@ -173,6 +179,23 @@
       saveSession(S, data.token, data.staff);
       return data;
     },
+    async changeStaffPassword(currentPassword, newPassword) {
+      const data = await request("/staff/password", { method: "PATCH", body: { currentPassword, newPassword }, auth: S });
+      saveSession(S, data.token, data.staff);
+      return data;
+    },
+    findCustomer: (phone) => request(`/loyalty/customer/${encodeURIComponent(phone)}`, { auth: S }),
+    resetCustomerPin: (phone) => request("/staff/customers/reset-pin", { method: "POST", body: { phone }, auth: S }),
+    gameScores: (params) => request(`/game/scores${q(params)}`, { auth: S }),
+    resetNickname: (id) => request(`/game/scores/${encodeURIComponent(id)}/reset-nickname`, { method: "PATCH", auth: S }),
+    deleteGameScore: (id) => request(`/game/scores/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),
+
+    /* ── owner ── */
+    listStaff: () => request("/staff", { auth: S }),
+    createStaff: (username) => request("/staff", { method: "POST", body: { username }, auth: S }),
+    resetStaffPassword: (id) => request(`/staff/${encodeURIComponent(id)}/reset-password`, { method: "POST", auth: S }),
+    deleteStaff: (id) => request(`/staff/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),
+
     staffOrders: (params) => request(`/orders${q(params)}`, { auth: S }),
     staffRatings: (params) => request(`/ratings${q(params)}`, { auth: S }),
     updateOrderStatus: (id, status, paymentMethod) =>

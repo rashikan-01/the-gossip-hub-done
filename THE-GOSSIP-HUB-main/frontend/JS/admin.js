@@ -78,7 +78,7 @@ document.addEventListener("click", (e) => {
 });
 
 /** A confirmation dialog that returns a Promise<boolean>. */
-function confirmDialog(title, message, okLabel = "Confirm", danger = false) {
+function confirmDialog(title, message, okLabel = "Confirm", danger = false, noLabel = "Keep it") {
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog");
     dlg.className = "gh-dialog";
@@ -87,7 +87,7 @@ function confirmDialog(title, message, okLabel = "Confirm", danger = false) {
         <h2 class="card-title">${esc(title)}</h2>
         <p class="muted">${message}</p>
         <div class="gh-dialog__actions">
-          <button value="no" class="btn btn-secondary">Keep it</button>
+          <button value="no" class="btn btn-secondary">${esc(noLabel)}</button>
           <button value="yes" class="btn ${danger ? "btn-danger" : "btn-primary"}">${esc(okLabel)}</button>
         </div>
       </form>`;
@@ -96,6 +96,31 @@ function confirmDialog(title, message, okLabel = "Confirm", danger = false) {
     dlg.showModal();
     $('button[value="no"]', dlg).focus();
   });
+}
+
+/** Shows a temporary PIN / password. The server never returns it again. */
+function secretDialog(title, intro, secret) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "gh-dialog";
+  dlg.innerHTML = `
+    <form method="dialog" class="gh-dialog__form">
+      <h2 class="card-title">${esc(title)}</h2>
+      <p class="muted">${esc(intro)}</p>
+      <p class="adm-secret" data-secret>${esc(secret)}</p>
+      <p class="muted small">This is shown only once. If it gets lost, just reset it again.</p>
+      <div class="gh-dialog__actions">
+        <button type="button" class="btn btn-secondary" data-copy>Copy</button>
+        <button class="btn btn-primary">Done</button>
+      </div>
+    </form>`;
+  document.body.appendChild(dlg);
+  $("[data-copy]", dlg).addEventListener("click", async (e) => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(secret); b.textContent = "Copied"; }
+    catch { getSelection().selectAllChildren($("[data-secret]", dlg)); b.textContent = "Press Ctrl+C"; }
+  });
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.showModal();
 }
 
 /* ═══════════════ STAFF LOGIN ═══════════════ */
@@ -159,6 +184,8 @@ $("[data-staff-name]").textContent = staff.username || "Staff";
 $("[data-staff-role]").textContent = staff.role === "owner" ? "Owner" : "Staff";
 $("[data-staff-initial]").textContent = (staff.username || "S")[0].toUpperCase();
 
+$("[data-account-label]").textContent = staff.role === "owner" ? "Staff accounts" : "My account";
+
 /* ── sidebar ── */
 const sidebar = $("#adm-sidebar");
 const scrim = $(".adm-scrim");
@@ -182,6 +209,9 @@ const VIEWS = {
   orders: { title: "Orders", render: ordersView },
   menu: { title: "Menu management", render: menuView },
   ratings: { title: "Customer ratings", render: ratingsView },
+  leaderboard: { title: "Game leaderboard", render: leaderboardView },
+  pins: { title: "Customer PIN reset", render: pinsView },
+  account: { title: staff.role === "owner" ? "Staff accounts" : "My account", render: accountView },
 };
 let current = null;
 let timer = 0;
@@ -737,7 +767,207 @@ function ratingsView() {
   load();
 }
 
+/* ═══════════════ E. GAME LEADERBOARD (moderation) ═══════════════ */
+function leaderboardView() {
+  let rows = [];
+  let seq = 0;
+  async function load() {
+    const my = ++seq;
+    try {
+      const list = await API.gameScores({ limit: 50 });
+      if (current !== "leaderboard" || my !== seq) return;
+      rows = list;
+      view.innerHTML = rows.length ? `
+        <p class="muted small adm-count">Top ${rows.length} score${rows.length === 1 ? "" : "s"}. The website shows the first 10, without names or numbers.</p>
+        <ul class="adm-list">${rows.map((r, i) => `
+          <li class="adm-list__row" data-id="${esc(r.id)}">
+            <span class="adm-list__main"><strong>${i + 1}. ${esc(r.nickname)}</strong><span class="muted small">${r.bestScore} bean${r.bestScore === 1 ? "" : "s"} · ${r.customer ? `${esc(r.customer.name)}, ${esc(r.customer.phone)}` : "Deleted customer"}</span></span>
+            <span class="adm-list__actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-nick>Reset nickname</button>
+              <button type="button" class="btn btn-ghost-danger btn-sm" data-remove>Remove score</button>
+            </span>
+          </li>`).join("")}</ul>` : stateBox("No game scores yet.");
+    } catch (err) {
+      if (err.status === 401 || current !== "leaderboard" || my !== seq) return;
+      view.innerHTML = stateBox(`Couldn't load the scores. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+  view.onclick = async (e) => {
+    if (e.target.closest("[data-retry]")) return load();
+    const li = e.target.closest("[data-id]");
+    const nick = e.target.closest("[data-nick]");
+    const remove = e.target.closest("[data-remove]");
+    if (!li || !(nick || remove)) return;
+    const r = rows.find((x) => x.id === li.dataset.id);
+    const ok = nick
+      ? await confirmDialog("Reset this nickname?", `“${esc(r.nickname)}” will become “Bean Catcher”. The score stays.`, "Reset nickname")
+      : await confirmDialog("Remove this score?", `“${esc(r.nickname)}” with ${r.bestScore} beans will be removed. This can't be undone.`, "Remove score", true);
+    if (!ok) return;
+    try {
+      if (nick) await API.resetNickname(r.id); else await API.deleteGameScore(r.id);
+      flash(nick ? "Nickname reset" : "Score removed");
+    } catch (err) { flash(err.message, "error"); }
+    if (current === "leaderboard") load();
+  };
+  view.onchange = view.oninput = view.onsubmit = null;
+  VIEWS.leaderboard.refresh = load;
+  load();
+}
+
+/* ═══════════════ F. CUSTOMER PIN RESET ═══════════════ */
+function pinsView() {
+  view.innerHTML = `
+    <section class="adm-panel adm-narrow">
+      <p>For customers who forgot their PIN or are locked out. <strong>Check it's really them first</strong>: call the number and see their phone ring.</p>
+      <form class="adm-inline" data-find novalidate>
+        <div class="field"><label for="pin-phone">Customer's mobile number</label><input id="pin-phone" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="98765 43210" /></div>
+        <button type="submit" class="btn btn-primary">Find</button>
+      </form>
+      <div data-result aria-live="polite"></div>
+    </section>`;
+  const result = $("[data-result]", view);
+  let found = null;
+  view.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('button[type="submit"]', e.target);
+    const phone = e.target.phone.value.trim();
+    found = null;
+    if (!phone) { result.innerHTML = `<p class="form-alert">Enter a mobile number.</p>`; return; }
+    setBusy(btn, true, "Finding…");
+    try {
+      found = await API.findCustomer(phone);
+      result.innerHTML = `<div class="adm-list__row"><span class="adm-list__main"><strong>${esc(found.name)}</strong><span class="muted small">${esc(found.phone)}</span></span><button type="button" class="btn btn-primary btn-sm" data-reset>Reset PIN</button></div>`;
+    } catch (err) {
+      result.innerHTML = `<p class="form-alert">${esc(err.message)}</p>`;
+    }
+    setBusy(btn, false);
+  };
+  view.onclick = async (e) => {
+    const b = e.target.closest("[data-reset]");
+    if (!b || !found) return;
+    const c = found;
+    if (!(await confirmDialog("Reset this PIN?", `${esc(c.name)}'s old PIN stops working and they're logged out everywhere.`, "Reset PIN", false, "Cancel"))) return;
+    setBusy(b, true, "Resetting…");
+    try {
+      const r = await API.resetCustomerPin(c.phone);
+      secretDialog("Temporary PIN", `Give this to ${r.name}. They can log in with it and choose their own PIN under My account.`, r.temporaryPin);
+    } catch (err) { flash(err.message, "error"); }
+    setBusy(b, false);
+  };
+  view.onchange = view.oninput = null;
+  VIEWS.pins.refresh = null;
+}
+
+/* ═══════════════ G. STAFF ACCOUNTS / MY ACCOUNT ═══════════════ */
+function accountView() {
+  const isOwner = staff.role === "owner";
+  let list = [];
+  const temporary = () => (API.staff() || {}).passwordIsTemporary;
+  view.innerHTML = `
+    ${isOwner ? `
+    <section class="adm-panel adm-narrow">
+      <h2 class="card-title">Staff</h2>
+      <p class="muted small">Staff can manage orders, the menu, ratings, the leaderboard and customer PINs. Only owners can manage staff.</p>
+      <div data-staff-list>${stateBox("Loading…", { spinner: true })}</div>
+      <form class="adm-inline" data-add-staff novalidate>
+        <div class="field"><label for="ns-user">New staff username</label><input id="ns-user" name="username" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. riya" /></div>
+        <button type="submit" class="btn btn-primary">Add staff</button>
+      </form>
+    </section>` : ""}
+    <section class="adm-panel adm-narrow">
+      <h2 class="card-title">Change my password</h2>
+      <p class="form-notice" data-temp ${temporary() ? "" : "hidden"}>You're using a temporary password. Please choose your own.</p>
+      <form class="adm-pass" data-pass novalidate>
+        <input type="text" name="username" autocomplete="username" value="${esc(staff.username)}" hidden />
+        <div class="field"><label for="pw-cur">Current password</label><input id="pw-cur" name="cur" type="password" autocomplete="current-password" /></div>
+        <div class="field"><label for="pw-new">New password</label><input id="pw-new" name="pw" type="password" autocomplete="new-password" placeholder="At least 8 characters" /></div>
+        <div class="field"><label for="pw-new2">New password again</label><input id="pw-new2" name="pw2" type="password" autocomplete="new-password" /></div>
+        <p class="form-alert" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Change password</button>
+      </form>
+    </section>`;
+
+  async function load() {
+    if (!isOwner) return;
+    try {
+      const l = await API.listStaff();
+      const el = $("[data-staff-list]", view);
+      if (!el) return;
+      list = l;
+      el.innerHTML = `<ul class="adm-list">${list.map((s) => `
+        <li class="adm-list__row" data-id="${esc(s.id)}">
+          <span class="adm-list__main"><strong>${esc(s.username)}</strong><span class="muted small">${s.role === "owner" ? "Owner" : "Staff"}${s.passwordIsTemporary ? " · temporary password not changed yet" : ""}</span></span>
+          ${s.role === "staff" ? `<span class="adm-list__actions"><button type="button" class="btn btn-secondary btn-sm" data-reset>Reset password</button><button type="button" class="btn btn-ghost-danger btn-sm" data-remove>Remove</button></span>` : ""}
+        </li>`).join("")}</ul>`;
+    } catch (err) {
+      const el = $("[data-staff-list]", view);
+      if (err.status !== 401 && el) el.innerHTML = stateBox(`Couldn't load staff. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  view.onclick = async (e) => {
+    if (e.target.closest("[data-retry]")) return load();
+    const li = e.target.closest("[data-id]");
+    const reset = e.target.closest("[data-reset]");
+    const remove = e.target.closest("[data-remove]");
+    if (!li || !(reset || remove)) return;
+    const s = list.find((x) => x.id === li.dataset.id);
+    const ok = reset
+      ? await confirmDialog("Reset this password?", `${esc(s.username)}'s old password stops working and they're logged out.`, "Reset password", false, "Cancel")
+      : await confirmDialog("Remove this account?", `${esc(s.username)} will lose access straight away.`, "Remove", true);
+    if (!ok) return;
+    try {
+      if (reset) {
+        const r = await API.resetStaffPassword(s.id);
+        secretDialog("Temporary password", `Give this to ${s.username}.`, r.temporaryPassword);
+      } else {
+        await API.deleteStaff(s.id);
+        flash(`${s.username} removed`);
+      }
+    } catch (err) { flash(err.message, "error"); }
+    load();
+  };
+
+  view.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const btn = $('button[type="submit"]', f);
+    if (f.matches("[data-add-staff]")) {
+      const username = f.username.value.trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,30}$/.test(username)) { flash("Username must be 3 to 30 letters, numbers, dots, dashes or underscores", "error"); return f.username.focus(); }
+      setBusy(btn, true, "Adding…");
+      try {
+        const r = await API.createStaff(username);
+        f.reset();
+        secretDialog(`${r.staff.username} added`, "Give them this username and temporary password. They log in on the same page as you.", r.temporaryPassword);
+        load();
+      } catch (err) { flash(err.message, "error"); }
+      return setBusy(btn, false);
+    }
+    const alertEl = $(".form-alert", f);
+    const fail = (name, msg) => { alertEl.hidden = false; alertEl.textContent = msg; f[name].focus(); };
+    if (!f.cur.value) return fail("cur", "Enter your current password.");
+    if (f.pw.value.length < 8) return fail("pw", "The new password must be at least 8 characters.");
+    if (f.pw.value !== f.pw2.value) return fail("pw2", "The new passwords don't match.");
+    alertEl.hidden = true;
+    setBusy(btn, true, "Saving…");
+    try {
+      await API.changeStaffPassword(f.cur.value, f.pw.value);
+      f.reset();
+      const note = $("[data-temp]", view);
+      if (note) note.hidden = true;
+      flash("Password changed. Your other sessions were logged out.");
+      load();
+    } catch (err) { fail("cur", err.message); }
+    setBusy(btn, false);
+  };
+  view.onchange = view.oninput = null;
+  VIEWS.account.refresh = load;
+  load();
+}
+
 route();
+if (staff.passwordIsTemporary) flash("You're using a temporary password. Please change it in the account page.");
 updateActiveBadge();
 setInterval(() => document.visibilityState === "visible" && updateActiveBadge(), 60000);
 })();

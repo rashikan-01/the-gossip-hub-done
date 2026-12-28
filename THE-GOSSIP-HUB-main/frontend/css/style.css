@@ -7034,6 +7034,26 @@ body.has-cart-bar .combo-sticky { bottom: calc(var(--cart-bar-space) + env(safe-
 .adm-check { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; cursor: pointer; }
 .adm-check input { width: 1.2rem; height: 1.2rem; accent-color: var(--color-cherry); }
 
+/* forgotten PIN / password help */
+.auth-help { margin-top: 1rem; font-size: 0.875rem; text-align: center; }
+.auth-help summary { font-weight: 700; color: var(--color-cherry); cursor: pointer; }
+.auth-help p { margin-top: 0.5rem; color: rgba(56, 35, 31, 0.75); }
+
+/* staff: accounts, PIN reset, moderation */
+.adm-narrow { max-width: 46rem; padding: 1.4rem; border-radius: 22px; background: #fff; }
+.adm-narrow + .adm-narrow { margin-top: 1.25rem; }
+.adm-narrow > .card-title { margin-bottom: 0.4rem; }
+.adm-narrow .form-alert { margin-top: 1rem; }
+.adm-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-block: 1.25rem 1rem; }
+.adm-inline .field { flex: 1 1 14rem; }
+.adm-pass { max-width: 26rem; margin-top: 1rem; }
+.adm-pass .btn { margin-top: 1rem; }
+.adm-list { display: grid; gap: 0.6rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.adm-list__row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px rgba(56, 35, 31, 0.12); }
+.adm-list__main { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.adm-list__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.adm-secret { padding: 0.9rem; border-radius: 14px; background: var(--color-cream); font-family: ui-monospace, Consolas, monospace; font-size: 1.5rem; font-weight: 700; text-align: center; letter-spacing: 0.06em; user-select: all; }
+
 /* coffee catch: save score + leaderboard */
 .gh-save { margin-top: 0.9rem; padding: 1rem; border-radius: 1rem; background: #fff8ed; font-size: 0.9rem; }
 .gh-save[hidden] { display: none; }
