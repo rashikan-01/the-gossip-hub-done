@@ -105,6 +105,13 @@ Moving to `paid` adds a loyalty stamp automatically (one per paid order, max one
 - Fetch `GET /api/game/leaderboard` publicly to render the top 10 table.
 - For logged-in customers, call `GET /api/game/mine` to show their personal best (treat `404` as "not played yet").
 - When a round ends, send `POST /api/game/score` with `Authorization: Bearer <customerToken>` and `{ nickname, score }`; handle `429` politely if rate-limited, then refresh the leaderboard when `isNewBest` is `true`.
+## Cafe info
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| GET | /cafe | public | returns the singleton cafe info document (`404` if not yet seeded/created) |
+| PUT | /cafe | owner | creates or replaces the singleton cafe info (`name`, `headline` required; `tagline`, `story` paragraphs array, `openingHours` informational only, `address`, `contact: { phone, email, mapEmbedUrl, mapLink }`, `social: { instagramHandle, instagramUrl, facebookUrl }`). Omitted optional fields reset to `null` (or `[]` for `story`). URLs must use HTTPS. |
+
+Seed initial frontend content with `npm run seed-cafe` (uses `data/cafeData.js`; missing real details stay `null`).
 
 ## Staff login
 | Method | Route | Body |
