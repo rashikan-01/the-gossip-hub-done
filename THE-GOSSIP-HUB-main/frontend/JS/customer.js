@@ -16,6 +16,9 @@ const shortId = (id) => String(id).slice(-6).toUpperCase();
 const MAX_TABLES = 50; // matches the backend default (TABLE_COUNT); the server has the final say
 const PREORDER_MIN_MINUTES = 15;
 const PREORDER_MAX_DAYS = 2;
+const MAX_HOSTEL_NAME = 100;
+const MAX_LINES = 30; // different lines per order
+const MAX_QTY = 20; // per line
 
 const STATUS = {
   placed: { label: "Placed", tone: "placed" },
@@ -25,7 +28,10 @@ const STATUS = {
   cancelled: { label: "Cancelled", tone: "cancelled" },
 };
 const FLOW = ["placed", "preparing", "served", "paid"];
-const statusBadge = (s) => `<span class="status-badge status-${esc((STATUS[s] || {}).tone || s)}">${esc((STATUS[s] || {}).label || s)}</span>`;
+/** Delivery orders share the "served" status, but customers know it as "Delivered". */
+const statusLabel = (s, type) => (s === "served" && type === "delivery" ? "Delivered" : (STATUS[s] || {}).label || s);
+const statusBadge = (s, type) => `<span class="status-badge status-${esc((STATUS[s] || {}).tone || s)}">${esc(statusLabel(s, type))}</span>`;
+const payLabel = (o) => (o.paymentMethod === "upi" ? "UPI" : o.orderType === "delivery" ? "Pay on delivery" : "Pay at the counter");
 
 const fmtDateTime = (d) =>
   new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -281,12 +287,14 @@ function accountPage() {
     if (o.status === "cancelled") return `<p class="tracker-cancelled">This order was cancelled.</p>`;
     const at = FLOW.indexOf(o.status);
     return `<ol class="tracker" aria-label="Order progress">${FLOW.map((s, i) =>
-      `<li class="${i < at ? "is-done" : i === at ? "is-now" : ""}"${i === at ? ' aria-current="step"' : ""}><span class="tracker__dot" aria-hidden="true"></span>${STATUS[s].label}</li>`).join("")}</ol>`;
+      `<li class="${i < at ? "is-done" : i === at ? "is-now" : ""}"${i === at ? ' aria-current="step"' : ""}><span class="tracker__dot" aria-hidden="true"></span>${esc(statusLabel(s, o.orderType))}</li>`).join("")}</ol>`;
   }
 
   function orderHtml(o) {
     const n = o.items.reduce((s, i) => s + i.quantity, 0);
-    const where = o.orderType === "dinein" ? `Dine-in · Table ${o.tableNumber}` : `Pickup · ${fmtDateTime(o.pickupTime)}`;
+    const where = o.orderType === "dinein" ? `Dine-in · Table ${o.tableNumber}`
+      : o.orderType === "delivery" ? `Delivery · ${o.hostelName}`
+      : `Pickup · ${fmtDateTime(o.pickupTime)}`;
     return `
       <li>
         <details class="order-card" data-order="${esc(o._id)}" ${open.has(o._id) ? "open" : ""}>
@@ -296,7 +304,7 @@ function accountPage() {
               <span class="order-card__where">${esc(where)}</span>
               <span class="muted order-card__meta">${esc(fmtDateTime(o.createdAt))} · ${n} item${n === 1 ? "" : "s"}</span>
             </span>
-            <span class="order-card__side">${statusBadge(o.status)}<span class="price order-card__total">${rupee(o.total)}</span></span>
+            <span class="order-card__side">${statusBadge(o.status, o.orderType)}<span class="price order-card__total">${rupee(o.total)}</span></span>
           </summary>
           <div class="order-card__body">
             ${trackerHtml(o)}
@@ -310,14 +318,15 @@ function accountPage() {
             </ul>
             ${o.note ? `<p class="order-note"><strong>Note:</strong> ${esc(o.note)}</p>` : ""}
             <div class="order-card__foot">
-              <span class="muted">Payment: ${o.paymentMethod === "upi" ? "UPI" : "At the counter"}</span>
+              <span class="muted">Payment: ${payLabel(o)}</span>
               <span class="order-card__sum">Total <span class="price">${rupee(o.total)}</span></span>
             </div>
             <div class="order-card__actions">
-              ${o.status === "placed" ? `<button type="button" class="btn btn-secondary btn-sm" data-cancel="${esc(o._id)}">Cancel order</button>` : ""}
+              ${o.status === "placed" ? `<button type="button" class="btn btn-secondary btn-sm" data-cancel="${esc(o._id)}">Cancel order</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-edit="${esc(o._id)}">Edit order</button>` : ""}
               <button type="button" class="btn btn-primary btn-sm" data-reorder="${esc(o._id)}">Reorder</button>
             </div>
-            ${o.status === "preparing" ? `<p class="muted small">The kitchen has started this order, so it can no longer be cancelled.</p>` : ""}
+            ${o.status === "preparing" ? `<p class="muted small">The kitchen has started this order, so it can no longer be changed or cancelled.</p>` : ""}
           </div>
         </details>
       </li>`;
@@ -366,6 +375,7 @@ function accountPage() {
         <div class="seg" role="radiogroup" aria-label="Order type">
           <label><input type="radio" name="type" value="dinein" ${o.orderType === "dinein" ? "checked" : ""} /> Dine-in</label>
           <label><input type="radio" name="type" value="preorder" ${o.orderType === "preorder" ? "checked" : ""} /> Pickup</label>
+          <label><input type="radio" name="type" value="delivery" ${o.orderType === "delivery" ? "checked" : ""} /> Delivery</label>
         </div>
         <div class="field" data-for="dinein">
           <label for="ro-table">Table number</label>
@@ -374,6 +384,11 @@ function accountPage() {
         <div class="field-row" data-for="preorder">
           <div class="field"><label for="ro-date">Pickup date</label><input id="ro-date" name="date" type="date" min="${pick.min}" max="${pick.max}" value="${pick.date}" /></div>
           <div class="field"><label for="ro-time">Time</label><input id="ro-time" name="time" type="time" value="${pick.time}" /></div>
+        </div>
+        <div class="field" data-for="delivery">
+          <label for="ro-hostel">Hostel name</label>
+          <input id="ro-hostel" name="hostel" type="text" maxlength="${MAX_HOSTEL_NAME}" value="${esc(o.hostelName || "")}" placeholder="e.g. Block A" />
+          <p class="muted small">We'll call ${esc(fmtPhone(me && me.phone))} when we arrive.</p>
         </div>
         <p class="form-alert" role="alert" hidden></p>
         <div class="gh-dialog__actions">
@@ -394,7 +409,7 @@ function accountPage() {
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       const alertEl = $(".form-alert", f);
-      const details = orderDetails(f.type.value, f.table.value, f.date.value, f.time.value);
+      const details = orderDetails(f.type.value, { table: f.table.value, date: f.date.value, time: f.time.value, hostel: f.hostel.value });
       if (details.error) { alertEl.hidden = false; alertEl.textContent = details.error; return; }
       const btn = $('button[type="submit"]', f);
       setBusy(btn, true, "Placing…");
@@ -411,6 +426,161 @@ function accountPage() {
         alertEl.hidden = false;
         alertEl.textContent = err.message;
       }
+    });
+    dlg.showModal();
+  }
+
+  /* edit dialog: change quantities, notes and dishes while the order is still "placed" */
+  async function editDialog(id, btn) {
+    setBusy(btn, true, "Opening…");
+    let o, menu;
+    try {
+      [o, menu] = await Promise.all([API.myOrder(id), API.getMenu()]);
+    } catch (err) {
+      setBusy(btn, false);
+      if (err.status !== 401) flash(err.message, "error");
+      return;
+    }
+    setBusy(btn, false);
+    if (o.status !== "placed") {
+      flash("The kitchen has already started this order, so it can't be changed now.", "error");
+      return load();
+    }
+
+    const byId = new Map(menu.map((m) => [m._id, m]));
+    // Saving re-prices the whole order from the live menu, so show live prices here too.
+    const lines = o.items.map((i) => {
+      const item = byId.get(i.menuItem);
+      const variant = item && item.variants.find((v) => v.label === i.variantLabel);
+      return {
+        id: i.menuItem, label: i.variantLabel, name: item ? item.name : i.name, qty: i.quantity, note: i.note || "",
+        price: variant ? variant.price : i.price,
+        problem: !item || !variant ? "No longer on the menu — please remove it." : !item.available ? "Sold out right now — please remove it." : "",
+      };
+    });
+    const priceChanged = lines.some((l, n) => !l.problem && l.price !== o.items[n].price);
+    const options = menu.filter((m) => m.available).flatMap((m) => m.variants.map((v) => ({ m, v })));
+
+    const dlg = document.createElement("dialog");
+    dlg.className = "gh-dialog gh-dialog--wide";
+    dlg.setAttribute("aria-labelledby", "ed-title");
+    dlg.innerHTML = `
+      <form method="dialog" class="gh-dialog__form" novalidate>
+        <h2 class="card-title" id="ed-title">Edit order #${shortId(o._id)}</h2>
+        <p class="muted small">You can make changes until the kitchen starts.${priceChanged ? " Some prices have changed since you ordered; saving uses today's prices." : ""}</p>
+        <ul class="co-lines" data-lines></ul>
+        <div class="field">
+          <label for="ed-add">Add a dish</label>
+          <div class="ed-add">
+            <select id="ed-add">
+              <option value="">Choose from the menu…</option>
+              ${options.map(({ m, v }, n) => `<option value="${n}">${esc(m.name)}${m.variants.length > 1 ? ` (${esc(v.label)})` : ""} · ${rupee(v.price)}</option>`).join("")}
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" data-ed-add>Add</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="ed-note">Note for the kitchen <span class="muted">(optional)</span></label>
+          <textarea id="ed-note" rows="2" maxlength="300">${esc(o.note)}</textarea>
+        </div>
+        <p class="ed-total" aria-live="polite">Total <span class="price" data-total></span></p>
+        <p class="form-alert" role="alert" hidden></p>
+        <div class="gh-dialog__actions">
+          <button type="button" class="btn btn-secondary" data-close>Close</button>
+          <button type="submit" class="btn btn-primary">Save changes</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dlg);
+    const f = $("form", dlg);
+    const listEl = $("[data-lines]", dlg);
+    const alertEl = $(".form-alert", dlg);
+    const submit = $('button[type="submit"]', dlg);
+    let saving = false;
+    const showAlert = (msg) => { alertEl.hidden = !msg; alertEl.textContent = msg || ""; };
+
+    function draw() {
+      listEl.innerHTML = lines.map((l, n) => `
+        <li class="co-line ${l.problem ? "has-problem" : ""}" data-n="${n}">
+          <div class="co-line__top">
+            <p class="co-line__name">${esc(l.name)}${l.label !== "Regular" ? ` <span class="tag">${esc(l.label)}</span>` : ""}</p>
+            <span class="price">${rupee(l.price * l.qty)}</span>
+          </div>
+          ${l.problem ? `<p class="co-line__problem">${esc(l.problem)}</p>` : `
+          <div class="field ed-note"><input type="text" maxlength="200" value="${esc(l.note)}" placeholder="Customisation, e.g. no onion" aria-label="Customisation for ${esc(l.name)}" data-line-note /></div>`}
+          <div class="co-line__bottom">
+            <div class="stepper stepper--sm">
+              <button type="button" data-qty="-1" aria-label="Decrease ${esc(l.name)}" ${l.qty <= 1 || l.problem ? "disabled" : ""}>−</button>
+              <span>${l.qty}</span>
+              <button type="button" data-qty="1" aria-label="Increase ${esc(l.name)}" ${l.qty >= MAX_QTY || l.problem ? "disabled" : ""}>+</button>
+            </div>
+            <button type="button" class="link-btn link-btn--danger" data-line-remove aria-label="Remove ${esc(l.name)}">Remove</button>
+          </div>
+        </li>`).join("") || `<li class="muted small">No dishes left. Add one, or close this and cancel the order instead.</li>`;
+      $("[data-total]", dlg).textContent = rupee(lines.reduce((s, l) => s + (l.problem ? 0 : l.price * l.qty), 0));
+      submit.disabled = !lines.length || lines.some((l) => l.problem);
+    }
+    draw();
+
+    listEl.addEventListener("input", (e) => {
+      if (e.target.matches("[data-line-note]")) lines[Number(e.target.closest("[data-n]").dataset.n)].note = e.target.value;
+    });
+    dlg.addEventListener("keydown", (e) => {
+      // Enter in a text box shouldn't submit the whole order by accident
+      if (e.key === "Enter" && e.target.matches("[data-line-note]")) e.preventDefault();
+    });
+    dlg.addEventListener("click", (e) => {
+      if (saving) return;
+      if (e.target.closest("[data-close]")) return dlg.close();
+      if (e.target.closest("[data-ed-add]")) {
+        const sel = $("#ed-add", dlg);
+        const pick = options[sel.value === "" ? -1 : Number(sel.value)];
+        if (!pick) return sel.focus();
+        const same = lines.find((l) => l.id === pick.m._id && l.label === pick.v.label && !l.note.trim() && l.qty < MAX_QTY);
+        if (same) same.qty++;
+        else if (lines.length >= MAX_LINES) return showAlert(`An order can have at most ${MAX_LINES} different items.`);
+        else lines.push({ id: pick.m._id, label: pick.v.label, name: pick.m.name, qty: 1, note: "", price: pick.v.price, problem: "" });
+        sel.value = "";
+        showAlert("");
+        return draw();
+      }
+      const row = e.target.closest("[data-n]");
+      if (!row) return;
+      const n = Number(row.dataset.n);
+      const q = e.target.closest("[data-qty]");
+      if (q) {
+        lines[n].qty = Math.min(MAX_QTY, Math.max(1, lines[n].qty + Number(q.dataset.qty)));
+        draw();
+        const again = $(`[data-n="${n}"] [data-qty="${q.dataset.qty}"]`, listEl);
+        (again.disabled ? $(`[data-n="${n}"] [data-qty]:not(:disabled)`, listEl) : again).focus();
+      } else if (e.target.closest("[data-line-remove]")) {
+        lines.splice(n, 1);
+        draw();
+        ($(`[data-n="${Math.min(n, lines.length - 1)}"] [data-line-remove]`, listEl) || $("#ed-add", dlg)).focus();
+      }
+    });
+    dlg.addEventListener("cancel", (e) => saving && e.preventDefault());
+    dlg.addEventListener("close", () => dlg.remove());
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (saving || submit.disabled) return;
+      saving = true;
+      showAlert("");
+      setBusy(submit, true, "Saving…");
+      try {
+        await API.replaceOrderItems(
+          o._id,
+          lines.map((l) => ({ menuItemId: l.id, variantLabel: l.label, quantity: l.qty, note: l.note.trim() })),
+          $("#ed-note", dlg).value.trim()
+        );
+        dlg.close();
+        flash("Your order was updated.");
+        open.add(o._id);
+      } catch (err) {
+        saving = false;
+        setBusy(submit, false);
+        showAlert(err.message);
+      }
+      load(); // on failure too: the kitchen may have just started the order
     });
     dlg.showModal();
   }
@@ -442,6 +612,8 @@ function accountPage() {
       }
       return load();
     }
+    const ed = t.closest("[data-edit]");
+    if (ed) return editDialog(ed.dataset.edit, ed);
     const r = t.closest("[data-reorder]");
     if (r) {
       const o = orders.find((x) => x._id === r.dataset.reorder);
@@ -456,7 +628,7 @@ function accountPage() {
   }, 30000);
 }
 
-/* ─────────── order details (dine-in table / pickup time) ─────────── */
+/* ─────────── order details (dine-in table / pickup time / hostel) ─────────── */
 function defaultPickup() {
   const now = new Date();
   const t = new Date(now.getTime() + 30 * 60000);
@@ -466,11 +638,17 @@ function defaultPickup() {
 }
 
 /** Validates and builds the order-type part of the request body. */
-function orderDetails(type, table, date, time) {
+function orderDetails(type, { table, date, time, hostel }) {
   if (type === "dinein") {
     const n = Number(table);
     if (!table || !Number.isInteger(n) || n < 1 || n > MAX_TABLES) return { error: `Enter your table number (1 to ${MAX_TABLES}).` };
     return { body: { orderType: "dinein", tableNumber: n } };
+  }
+  if (type === "delivery") {
+    const hostelName = String(hostel || "").trim();
+    if (!hostelName) return { error: "Enter your hostel name." };
+    if (hostelName.length > MAX_HOSTEL_NAME) return { error: `Hostel name must be at most ${MAX_HOSTEL_NAME} characters.` };
+    return { body: { orderType: "delivery", hostelName } };
   }
   if (!date || !time) return { error: "Choose a pickup date and time." };
   const when = new Date(`${date}T${time}`);
@@ -499,11 +677,12 @@ function orderPage() {
   let checkoutError = "";
 
   // order details survive reloads and the trip to the login page
-  let draft = { type: "dinein", table: "", date: "", time: "", payment: "counter", note: "" };
+  let draft = { type: "dinein", table: "", date: "", time: "", hostel: "", payment: "counter", note: "" };
   try { draft = { ...draft, ...JSON.parse(sessionStorage.getItem(DRAFT) || "{}") }; } catch {}
   const tableParam = params.get("table");
   if (tableParam && /^\d{1,3}$/.test(tableParam)) { draft.type = "dinein"; draft.table = tableParam; }
   if (params.get("type") === "pickup") draft.type = "preorder";
+  if (params.get("type") === "delivery") draft.type = "delivery";
   const pickDefault = defaultPickup();
   if (!draft.date || draft.date < pickDefault.min || draft.date > pickDefault.max) { draft.date = pickDefault.date; draft.time = pickDefault.time; }
   const saveDraft = () => { try { sessionStorage.setItem(DRAFT, JSON.stringify(draft)); } catch {} };
@@ -721,13 +900,20 @@ function orderPage() {
 
         <div class="seg" role="radiogroup" aria-label="How would you like it?">
           <button type="button" role="radio" aria-checked="${draft.type === "dinein"}" data-type="dinein">Dine-in</button>
-          <button type="button" role="radio" aria-checked="${draft.type === "preorder"}" data-type="preorder">Pre-order · Pickup</button>
+          <button type="button" role="radio" aria-checked="${draft.type === "preorder"}" data-type="preorder">Pickup</button>
+          <button type="button" role="radio" aria-checked="${draft.type === "delivery"}" data-type="delivery">Delivery</button>
         </div>
         ${draft.type === "dinein"
           ? `<div class="field">
               <label for="co-table">Table number</label>
               <input id="co-table" type="number" inputmode="numeric" min="1" max="${MAX_TABLES}" value="${esc(draft.table)}" placeholder="Find it on your table (1–${MAX_TABLES})" data-draft="table" />
             </div>`
+          : draft.type === "delivery"
+          ? `<div class="field">
+              <label for="co-hostel">Hostel name</label>
+              <input id="co-hostel" type="text" maxlength="${MAX_HOSTEL_NAME}" value="${esc(draft.hostel)}" placeholder="e.g. Block A" data-draft="hostel" />
+            </div>
+            <p class="muted small">Hostel delivery only. We'll call ${who && who.phone ? esc(fmtPhone(who.phone)) : "your registered number"} when we arrive.</p>`
           : `<div class="field-row">
               <div class="field"><label for="co-date">Pickup date</label><input id="co-date" type="date" min="${pickDefault.min}" max="${pickDefault.max}" value="${esc(draft.date)}" data-draft="date" /></div>
               <div class="field"><label for="co-time">Pickup time</label><input id="co-time" type="time" value="${esc(draft.time)}" data-draft="time" /></div>
@@ -746,7 +932,7 @@ function orderPage() {
           <fieldset class="field">
             <legend>Payment</legend>
             <div class="seg seg--sm" role="radiogroup" aria-label="Payment">
-              <button type="button" role="radio" aria-checked="${draft.payment === "counter"}" data-pay="counter">Pay at counter</button>
+              <button type="button" role="radio" aria-checked="${draft.payment === "counter"}" data-pay="counter">${draft.type === "delivery" ? "Pay on delivery" : "Pay at counter"}</button>
               <button type="button" role="radio" aria-checked="${draft.payment === "upi"}" data-pay="upi">UPI</button>
             </div>
           </fieldset>
@@ -807,11 +993,11 @@ function orderPage() {
   async function placeOrder(btn) {
     checkoutError = "";
     if (!API.isCustomer()) return toLogin();
-    const details = orderDetails(draft.type, draft.table, draft.date, draft.time);
+    const details = orderDetails(draft.type, draft);
     if (details.error) {
       checkoutError = details.error;
       renderCheckout();
-      const field = $(draft.type === "dinein" ? "#co-table" : "#co-time", aside);
+      const field = $({ dinein: "#co-table", delivery: "#co-hostel" }[draft.type] || "#co-time", aside);
       if (field) field.focus();
       return;
     }
@@ -852,6 +1038,8 @@ function orderPage() {
     const root = $("#order-root");
     const where = o.orderType === "dinein"
       ? `<strong>Table ${o.tableNumber}</strong> · We'll bring it to your table.`
+      : o.orderType === "delivery"
+      ? `<strong>Delivery to ${esc(o.hostelName)}</strong> · We'll call ${esc(fmtPhone(o.deliveryPhone))} when we arrive.`
       : `<strong>Pickup ${esc(fmtDateTime(o.pickupTime))}</strong> · Collect it at the counter.`;
     aside.dataset.mode = "done";
     root.innerHTML = `
@@ -864,7 +1052,7 @@ function orderPage() {
           ${o.items.map((i) => `<li><span class="order-items__qty">${i.quantity}×</span><span class="order-items__name">${esc(i.name)}${i.variantLabel !== "Regular" ? ` <span class="tag">${esc(i.variantLabel)}</span>` : ""}${i.note ? `<span class="order-items__note">“${esc(i.note)}”</span>` : ""}</span><span class="price">${rupee(i.price * i.quantity)}</span></li>`).join("")}
         </ul>
         ${o.note ? `<p class="order-note"><strong>Note:</strong> ${esc(o.note)}</p>` : ""}
-        <p class="confirm__total">Total <span class="price">${rupee(o.total)}</span> · ${o.paymentMethod === "upi" ? "UPI" : "Pay at the counter"}</p>
+        <p class="confirm__total">Total <span class="price">${rupee(o.total)}</span> · ${payLabel(o)}</p>
         <div class="confirm__actions">
           <a href="account.html" class="btn btn-primary">Track my order</a>
           <a href="order.html" class="btn btn-secondary">Order something else</a>

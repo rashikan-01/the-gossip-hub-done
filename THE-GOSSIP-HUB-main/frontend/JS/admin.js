@@ -35,7 +35,9 @@ const NEXT = {
   preparing: { to: "served", label: "Mark served" },
   served: { to: "paid", label: "Mark paid" },
 };
-const badge = (s) => `<span class="status-badge status-${esc(s)}">${esc(STATUS[s] || s)}</span>`;
+/** Delivery orders share the "served" status, shown as "Delivered". */
+const statusLabel = (s, type) => (s === "served" && type === "delivery" ? "Delivered" : STATUS[s] || s);
+const badge = (s, type) => `<span class="status-badge status-${esc(s)}">${esc(statusLabel(s, type))}</span>`;
 
 function flash(msg, type = "ok") {
   const root = $("#toast-root");
@@ -179,6 +181,7 @@ const VIEWS = {
   dashboard: { title: "Dashboard", render: dashboardView },
   orders: { title: "Orders", render: ordersView },
   menu: { title: "Menu management", render: menuView },
+  ratings: { title: "Customer ratings", render: ratingsView },
 };
 let current = null;
 let timer = 0;
@@ -220,8 +223,12 @@ function orderCard(o) {
   const c = o.customer || {};
   const next = NEXT[o.status];
   const n = o.items.reduce((s, i) => s + i.quantity, 0);
+  const phone = o.deliveryPhone || c.phone;
+  const counterLabel = o.orderType === "delivery" ? "Pay on delivery" : "Counter";
   const where = o.orderType === "dinein"
     ? `<span class="adm-type adm-type--dinein">Dine-in</span><strong>Table ${esc(o.tableNumber)}</strong>`
+    : o.orderType === "delivery"
+    ? `<span class="adm-type adm-type--delivery">Delivery</span><strong>${esc(o.hostelName)}</strong>`
     : `<span class="adm-type adm-type--preorder">Pickup</span><strong>${esc(fmtDateTime(o.pickupTime))}</strong>`;
   return `
     <article class="adm-order" data-order="${esc(o._id)}">
@@ -230,9 +237,9 @@ function orderCard(o) {
           <p class="adm-order__id">#${shortId(o._id)} <span class="muted">· ${esc(ago(o.createdAt))}</span></p>
           <p class="adm-order__where">${where}</p>
         </div>
-        ${badge(o.status)}
+        ${badge(o.status, o.orderType)}
       </header>
-      <p class="adm-order__cust">${esc(c.name || "Customer")}${c.phone ? ` · <a href="tel:+91${esc(c.phone)}">${esc(c.phone)}</a>` : ""}</p>
+      <p class="adm-order__cust">${esc(c.name || "Customer")}${phone ? ` · <a href="tel:+91${esc(phone)}">${esc(phone)}</a>` : ""}</p>
       <ul class="adm-order__items">
         ${o.items.map((i) => `
           <li>
@@ -242,18 +249,18 @@ function orderCard(o) {
           </li>`).join("")}
       </ul>
       ${o.note ? `<p class="order-note"><strong>Note:</strong> ${esc(o.note)}</p>` : ""}
-      <div class="adm-order__total"><span class="muted">${n} item${n === 1 ? "" : "s"} · ${o.paymentMethod === "upi" ? "UPI" : "Counter"}</span><strong>${rupee(o.total)}</strong></div>
+      <div class="adm-order__total"><span class="muted">${n} item${n === 1 ? "" : "s"} · ${o.paymentMethod === "upi" ? "UPI" : counterLabel}</span><strong>${rupee(o.total)}</strong></div>
       ${next || ["placed", "preparing"].includes(o.status) ? `
         <div class="adm-order__actions">
           ${o.status === "served" ? `
             <label class="adm-pay"><span class="sr-only">Payment method</span>
               <select data-pay>
-                <option value="counter" ${o.paymentMethod === "counter" ? "selected" : ""}>Cash / card at counter</option>
+                <option value="counter" ${o.paymentMethod === "counter" ? "selected" : ""}>${o.orderType === "delivery" ? "Paid on delivery" : "Cash / card at counter"}</option>
                 <option value="upi" ${o.paymentMethod === "upi" ? "selected" : ""}>UPI</option>
               </select>
             </label>` : ""}
           ${["placed", "preparing"].includes(o.status) ? `<button type="button" class="btn btn-secondary btn-sm" data-status="cancelled">Cancel</button>` : ""}
-          ${next ? `<button type="button" class="btn btn-primary btn-sm" data-status="${next.to}">${next.label} →</button>` : ""}
+          ${next ? `<button type="button" class="btn btn-primary btn-sm" data-status="${next.to}">${next.to === "served" && o.orderType === "delivery" ? "Mark delivered" : next.label} →</button>` : ""}
         </div>` : ""}
     </article>`;
 }
@@ -274,7 +281,7 @@ async function onOrderAction(e, after) {
   setBusy(b, true, "Updating…");
   try {
     const { order, loyalty } = await API.updateOrderStatus(id, status, status === "paid" && paySel ? paySel.value : undefined);
-    let msg = `Order #${shortId(order._id)} → ${STATUS[order.status]}`;
+    let msg = `Order #${shortId(order._id)} → ${statusLabel(order.status, order.orderType)}`;
     if (loyalty) msg += loyalty.stampAdded ? ` · loyalty stamp added${loyalty.rewardEarned ? " — reward earned!" : ` (${loyalty.stamps}/${loyalty.slots})`}` : loyalty.reason ? ` · no stamp: ${loyalty.reason}` : "";
     flash(msg);
   } catch (err) {
@@ -381,6 +388,7 @@ function ordersView() {
               <option value="">All types</option>
               <option value="dinein" ${f.type === "dinein" ? "selected" : ""}>Dine-in</option>
               <option value="preorder" ${f.type === "preorder" ? "selected" : ""}>Pre-order / pickup</option>
+              <option value="delivery" ${f.type === "delivery" ? "selected" : ""}>Hostel delivery</option>
             </select>
           </label>
           <label class="adm-date"><span class="sr-only">Date placed</span><input type="date" value="${esc(f.date)}" max="${todayStr()}" data-date /></label>
@@ -664,6 +672,68 @@ function menuView() {
     if (e.target.matches("[data-avail]")) { f.avail = e.target.value; renderRows(); }
   };
   VIEWS.menu.refresh = load;
+  load();
+}
+
+/* ═══════════════ D. CUSTOMER RATINGS ═══════════════ */
+function ratingsView() {
+  const LIMIT = 20;
+  let page = 1;
+  let seq = 0;
+  const ASPECTS = [["foodRating", "Food"], ["musicRating", "Music"], ["interiorRating", "Interior"]];
+  const stars = (n) => `<span class="adm-stars" role="img" aria-label="${n} out of 5">${"★".repeat(n)}<span class="adm-stars__off">${"★".repeat(5 - n)}</span></span>`;
+
+  function card(r) {
+    return `
+      <article class="adm-order">
+        <header class="adm-order__head">
+          <div>
+            <p class="adm-order__id">${esc((r.customer && r.customer.name) || "Customer")}</p>
+            <p class="muted small">Order #${shortId(r.order)} · ${esc(fmtDateTime(r.createdAt))}</p>
+          </div>
+        </header>
+        <dl class="adm-scores">${ASPECTS.map(([k, label]) => `<div><dt>${label}</dt><dd>${stars(r[k])}</dd></div>`).join("")}</dl>
+        ${r.itemRatings.length ? `<dl class="adm-scores adm-scores--items">${r.itemRatings.map((i) => `<div><dt>${esc(i.menuItem ? i.menuItem.name : "Removed dish")}</dt><dd>${stars(i.rating)}</dd></div>`).join("")}</dl>` : ""}
+        ${r.comment ? `<p class="order-note">“${esc(r.comment)}”</p>` : ""}
+      </article>`;
+  }
+
+  async function load() {
+    const my = ++seq;
+    try {
+      const list = await API.staffRatings({ page, limit: LIMIT });
+      if (current !== "ratings" || my !== seq) return;
+      const avg = (k) => (list.reduce((s, r) => s + r[k], 0) / list.length).toFixed(1);
+      // The API returns no total, so a full page means there may be another one.
+      const pager = page > 1 || list.length === LIMIT ? `
+        <nav class="adm-pager" aria-label="Rating pages">
+          <button type="button" class="btn btn-secondary btn-sm" data-page="-1" ${page === 1 ? "disabled" : ""}>← Newer</button>
+          <span class="muted small">Page ${page}</span>
+          <button type="button" class="btn btn-secondary btn-sm" data-page="1" ${list.length < LIMIT ? "disabled" : ""}>Older →</button>
+        </nav>` : "";
+      view.innerHTML = list.length ? `
+        <div class="adm-stats adm-stats--ratings">
+          ${ASPECTS.map(([k, label]) => `<div class="adm-stat"><p class="adm-stat__label">${label}</p><p class="adm-stat__value">${avg(k)}<span class="adm-stat__of"> / 5</span></p></div>`).join("")}
+        </div>
+        <p class="muted small adm-stats-note">Average of the ${list.length} rating${list.length === 1 ? "" : "s"} on this page, newest first</p>
+        <div class="adm-orders-grid">${list.map(card).join("")}</div>${pager}`
+        : stateBox(page > 1 ? "No older ratings." : "No customer ratings yet.") + pager;
+    } catch (err) {
+      if (err.status === 401 || current !== "ratings" || my !== seq) return;
+      view.innerHTML = stateBox(`Couldn't load ratings. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  view.onclick = (e) => {
+    if (e.target.closest("[data-retry]")) return load();
+    const p = e.target.closest("[data-page]");
+    if (!p) return;
+    page = Math.max(1, page + Number(p.dataset.page));
+    $$("[data-page]", view).forEach((b) => (b.disabled = true));
+    load().then(() => window.scrollTo({ top: 0 }));
+  };
+  view.onchange = view.oninput = null;
+  VIEWS.ratings.refresh = load;
   load();
 }
 

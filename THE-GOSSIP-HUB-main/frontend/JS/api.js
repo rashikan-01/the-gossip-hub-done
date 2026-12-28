@@ -162,6 +162,11 @@
     myFavourites: () => request("/customers/me/favourites", { auth: C }),
     submitRating: (rating) => request("/ratings", { method: "POST", body: rating, auth: C }),
 
+    /* ── coffee catch game ── */
+    gameLeaderboard: () => request("/game/leaderboard"),
+    myGameScore: () => request("/game/mine", { auth: C }),
+    submitGameScore: (nickname, score) => request("/game/score", { method: "POST", body: { nickname, score }, auth: C }),
+
     /* ── staff ── */
     async staffLogin(username, password) {
       const data = await request("/staff/login", { method: "POST", body: { username, password } });
@@ -169,6 +174,7 @@
       return data;
     },
     staffOrders: (params) => request(`/orders${q(params)}`, { auth: S }),
+    staffRatings: (params) => request(`/ratings${q(params)}`, { auth: S }),
     updateOrderStatus: (id, status, paymentMethod) =>
       request(`/orders/${encodeURIComponent(id)}/status`, {
         method: "PATCH",
