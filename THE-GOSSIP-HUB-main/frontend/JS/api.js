@@ -5,7 +5,7 @@
     window.GOSSIP_API_BASE ||
     (location.protocol === "file:" || ["5500", "5501"].includes(location.port)
       ? "http://localhost:5000/api"
-      : "/api");
+      : "https://gossip-hub-backend.onrender.com/api");
 
   const KEYS = {
     customer: { token: "gossip_token", profile: "gossip_customer" },
@@ -112,7 +112,7 @@
     ApiError,
     decodeToken: decode,
 
-    /* ── session ── */
+    /* â”€â”€ session â”€â”€ */
     getToken: () => validToken(C),
     setToken: (token) => (token ? write(KEYS.customer.token, token) : clearSession(C)),
     isCustomer: () => !!validToken(C),
@@ -125,12 +125,12 @@
 
     health: () => request("/health"),
 
-    /* ── menu (public) ── */
+    /* â”€â”€ menu (public) â”€â”€ */
     getMenu: (params) => request(`/menu${typeof params === "string" ? (params ? `?${params}` : "") : q(params)}`),
     getMenuItem: (id) => request(`/menu/${encodeURIComponent(id)}`),
     getCategories: () => request("/menu/categories"),
 
-    /* ── customer auth ── */
+    /* â”€â”€ customer auth â”€â”€ */
     async register(name, phone, pin) {
       const data = await request("/auth/register", { method: "POST", body: { name, phone, pin } });
       saveSession(C, data.token, data.customer);
@@ -147,7 +147,7 @@
       return c;
     },
 
-    /* ── customer orders ── */
+    /* â”€â”€ customer orders â”€â”€ */
     placeOrder: (order) => request("/orders", { method: "POST", body: order, auth: C }),
     myOrders: () => request("/orders/mine", { auth: C }),
     myOrder: (id) => request(`/orders/mine/${encodeURIComponent(id)}`, { auth: C }),
@@ -157,14 +157,14 @@
     replaceOrderItems: (id, items, note) =>
       request(`/orders/mine/${encodeURIComponent(id)}/items`, { method: "PUT", body: { items, note }, auth: C }),
 
-    /* ── customer extras ── */
+    /* â”€â”€ customer extras â”€â”€ */
     myLoyalty: () => request("/loyalty/me", { auth: C }),
     myFavourites: () => request("/customers/me/favourites", { auth: C }),
     addFavourite: (id) => request(`/customers/me/favourites/${encodeURIComponent(id)}`, { method: "POST", auth: C }),
     removeFavourite: (id) => request(`/customers/me/favourites/${encodeURIComponent(id)}`, { method: "DELETE", auth: C }),
     submitRating: (rating) => request("/ratings", { method: "POST", body: rating, auth: C }),
 
-    /* ── staff ── */
+    /* â”€â”€ staff â”€â”€ */
     async staffLogin(username, password) {
       const data = await request("/staff/login", { method: "POST", body: { username, password } });
       saveSession(S, data.token, data.staff);
