@@ -43,8 +43,6 @@ app.use("/api/staff/login", loginLimiter);
 
 app.get("/api/health", (req, res) => res.json({ message: "Gossip Hub API is running" }));
 
-// Serve static frontend files
-app.use(express.static(path.join(__dirname, "..")));
 
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/staff", require("./routes/staffRoutes"));
