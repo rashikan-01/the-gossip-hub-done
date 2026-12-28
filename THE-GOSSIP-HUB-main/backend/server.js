@@ -55,6 +55,7 @@ app.use("/api/ratings", require("./routes/ratingRoutes"));
 app.use("/api/loyalty", require("./routes/loyaltyRoutes"));
 app.use("/api/contact", require("./routes/contactRoutes"));
 app.use("/api/cafe", require("./routes/cafeRoutes"));
+app.use("/api/game", require("./routes/gameRoutes"));
 
 app.use((req, res) => res.status(404).json({ message: "Route not found" }));
 app.use(errorHandler);
