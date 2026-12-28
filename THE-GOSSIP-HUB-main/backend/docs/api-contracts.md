@@ -94,6 +94,18 @@ Moving to `paid` adds a loyalty stamp automatically (one per paid order, max one
 | GET | /contact | staff | `?status=new|resolved&page=1&limit=20` (max `limit` 100, newest first) |
 | PATCH | /contact/:id/status | staff | `{ status }` (`new` or `resolved`) |
 
+## Coffee Catch game leaderboard
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| POST | /game/score | customer | `{ nickname, score }` (`nickname`: 2-24 chars, `score`: integer `0` to `47` based on the 30s round and 650ms spawn interval). Rate limited to 10 requests per minute. Creates or atomically updates the logged-in customer's personal best (never lowers it). Returns `201` on first score or `200` otherwise with `{ nickname, bestScore, isNewBest, updatedAt }`. |
+| GET | /game/leaderboard | public | Top 10 players sorted by `bestScore` descending, then earliest `updatedAt`, then `_id`. Returns `[{ rank, nickname, bestScore }]` only (no customer IDs or phone numbers). |
+| GET | /game/mine | customer | Returns `{ nickname, bestScore, updatedAt }` (`404` if no score saved yet). |
+
+### Client integration notes
+- Fetch `GET /api/game/leaderboard` publicly to render the top 10 table.
+- For logged-in customers, call `GET /api/game/mine` to show their personal best (treat `404` as "not played yet").
+- When a round ends, send `POST /api/game/score` with `Authorization: Bearer <customerToken>` and `{ nickname, score }`; handle `429` politely if rate-limited, then refresh the leaderboard when `isNewBest` is `true`.
+
 ## Staff login
 | Method | Route | Body |
 |---|---|---|
