@@ -195,6 +195,8 @@
     deleteStaff: (id) => request(`/staff/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),
 
     staffOrders: (params) => request(`/orders${q(params)}`, { auth: S }),
+    customerLoyalty: (phone) => request(`/loyalty/customer/${encodeURIComponent(phone)}`, { auth: S }),
+    redeemReward: (phone) => request("/loyalty/redeem", { method: "POST", body: { phone }, auth: S }),
     staffRatings: (params) => request(`/ratings${q(params)}`, { auth: S }),
     updateOrderStatus: (id, status, paymentMethod) =>
       request(`/orders/${encodeURIComponent(id)}/status`, {

@@ -209,6 +209,7 @@ const VIEWS = {
   orders: { title: "Orders", render: ordersView },
   menu: { title: "Menu management", render: menuView },
   ratings: { title: "Customer ratings", render: ratingsView },
+  loyalty: { title: "Loyalty rewards", render: loyaltyView },
   leaderboard: { title: "Game leaderboard", render: leaderboardView },
   account: { title: staff.role === "owner" ? "Staff accounts" : "My account", render: accountView },
 };
@@ -766,6 +767,83 @@ function ratingsView() {
   load();
 }
 
+/* ═══════════════ LOYALTY REWARDS (look up a customer, redeem at the counter) ═══════════════ */
+function loyaltyView() {
+  let phone = "";
+  let seq = 0; // only the newest request may draw the result
+  view.innerHTML = `
+    <section class="adm-panel adm-narrow">
+      <h2 class="card-title">Find a customer</h2>
+      <p class="muted small">Enter the mobile number they use to log in.</p>
+      <form class="adm-inline" data-loyalty novalidate>
+        <div class="field"><label for="ly-phone">Mobile number</label><input id="ly-phone" name="phone" type="tel" inputmode="tel" maxlength="16" autocomplete="off" placeholder="10 digit number" /></div>
+        <button type="submit" class="btn btn-primary">Find</button>
+      </form>
+    </section>
+    <div data-result></div>`;
+  const result = $("[data-result]", view);
+  const input = $("#ly-phone", view);
+
+  function show(c) {
+    const n = c.rewardsAvailable;
+    result.innerHTML = `
+      <section class="adm-panel adm-narrow">
+        <h2 class="card-title">${esc(c.name)}</h2>
+        <p class="muted small">${esc(c.phone)}</p>
+        <dl class="adm-scores">
+          <div><dt>Stamps</dt><dd>${c.stamps} of ${c.slots}</dd></div>
+          <div><dt>Rewards available</dt><dd>${n}</dd></div>
+        </dl>
+        ${n > 0
+          ? '<button type="button" class="btn btn-primary" data-redeem>Redeem 1 reward</button>'
+          : `<p class="muted">No reward yet. ${c.slots - c.stamps} more stamp${c.slots - c.stamps === 1 ? "" : "s"} to go.</p>`}
+      </section>`;
+  }
+
+  async function load() {
+    if (!phone) return;
+    const my = ++seq;
+    const stale = () => current !== "loyalty" || my !== seq;
+    result.innerHTML = stateBox("Loading…", { spinner: true });
+    try {
+      const c = await API.customerLoyalty(phone);
+      if (!stale()) show(c);
+    } catch (err) {
+      if (err.status === 401 || stale()) return;
+      result.innerHTML = err.status === 404
+        ? stateBox("No customer has an account with this number.")
+        : stateBox(`Couldn't load this customer. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  view.onsubmit = (e) => {
+    e.preventDefault();
+    const digits = input.value.replace(/\D/g, "").replace(/^(?:91|0)(?=\d{10}$)/, "");
+    if (!/^[6-9]\d{9}$/.test(digits)) { flash("Enter a valid 10 digit mobile number", "error"); return input.focus(); }
+    phone = digits;
+    load();
+  };
+  view.onclick = async (e) => {
+    if (e.target.closest("[data-retry]")) return load();
+    const btn = e.target.closest("[data-redeem]");
+    if (!btn) return;
+    const target = phone;
+    const name = $(".card-title", result).textContent;
+    const ok = await confirmDialog("Redeem 1 reward?", `Give ${esc(name)} their reward now. This can't be undone.`, "Redeem reward", false, "Not now");
+    if (!ok || !btn.isConnected) return;
+    setBusy(btn, true, "Redeeming…");
+    try {
+      const c = await API.redeemReward(target);
+      flash(`Reward redeemed for ${c.name}`);
+    } catch (err) { flash(err.message, "error"); }
+    // Reload either way, so the count shown is always what the server has.
+    if (current === "loyalty" && phone === target) load();
+  };
+  view.onchange = view.oninput = null;
+  VIEWS.loyalty.refresh = load;
+  input.focus();
+}
+
 /* ═══════════════ E. GAME LEADERBOARD (moderation) ═══════════════ */
 function leaderboardView() {
   let rows = [];
@@ -822,7 +900,7 @@ function accountView() {
     ${isOwner ? `
     <section class="adm-panel adm-narrow">
       <h2 class="card-title">Staff</h2>
-      <p class="muted small">Staff can manage orders, the menu, ratings and the leaderboard. Only owners can manage staff.</p>
+      <p class="muted small">Staff can manage orders, the menu, ratings, loyalty rewards and the leaderboard. Only owners can manage staff.</p>
       <div data-staff-list>${stateBox("Loading…", { spinner: true })}</div>
       <form class="adm-inline" data-add-staff novalidate>
         <div class="field"><label for="ns-user">New staff username</label><input id="ns-user" name="username" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. riya" /></div>
