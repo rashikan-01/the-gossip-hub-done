@@ -1,11 +1,7 @@
 
 (function () {
   
-  const BASE_URL =
-    window.GOSSIP_API_BASE ||
-    (location.protocol === "file:" || ["5500", "5501"].includes(location.port)
-      ? "http://localhost:5000/api"
-      : "/api");
+  const BASE_URL = window.GOSSIP_API_BASE || "https://gossip-hub-backend.onrender.com/api";
 
   const KEYS = {
     customer: { token: "gossip_token", profile: "gossip_customer" },
@@ -67,7 +63,8 @@
    */
   async function request(path, { method = "GET", body, auth } = {}) {
     const headers = {};
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
     if (auth) {
       const token = validToken(auth);
       if (!token) {
@@ -82,7 +79,7 @@
       res = await fetch(`${BASE_URL}${path}`, {
         method,
         headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: body === undefined || isForm ? body : JSON.stringify(body),
       });
     } catch {
       throw new ApiError("Can't reach the server. Check your connection and try again.", 0);
