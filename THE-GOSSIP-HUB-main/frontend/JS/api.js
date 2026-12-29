@@ -1,7 +1,11 @@
 
 (function () {
   
-  const BASE_URL = window.GOSSIP_API_BASE || "https://gossip-hub-backend.onrender.com/api";
+  
+  const isLocal = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname);
+  const BASE_URL =
+    window.GOSSIP_API_BASE ||
+    (isLocal ? "http://localhost:5000/api" : "https://gossip-hub-backend.onrender.com/api");
 
   const KEYS = {
     customer: { token: "gossip_token", profile: "gossip_customer" },
