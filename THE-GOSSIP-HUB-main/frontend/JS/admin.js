@@ -947,7 +947,7 @@ function galleryView() {
   view.innerHTML = `
     <section class="adm-panel adm-narrow">
       <h2 class="card-title">Add photos</h2>
-      <p class="muted small">JPG, PNG or WebP, up to ${MAX_MB} MB each, ${MAX_FILES} at a time. Once you add photos, they replace the built-in ones on the Gallery page.</p>
+      <p class="muted small">JPG, PNG or WebP, up to ${MAX_MB} MB each, ${MAX_FILES} at a time.</p>
       <form class="adm-gallery-form" data-upload novalidate>
         <div class="field"><label for="gl-files">Photos</label><input id="gl-files" name="images" type="file" accept="${TYPES.join(",")}" multiple /></div>
         <div class="field-row">
