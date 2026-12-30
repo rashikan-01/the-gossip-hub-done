@@ -179,7 +179,7 @@ const menuSubs = []; // called whenever the live menu arrives, changes or fails 
 const plain = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 /* Stock photos for live dishes, by dish name (files in images/photos). An image link added in the admin
    panel always wins. Dishes without a fitting photo show their first letter: never put a photo with
-   meat on a veg dish. Photographers are credited in photo-credits.html. */
+   meat on a veg dish. Only use photos that need no credit (CC0 or public domain). */
 const MENU_PHOTOS = Object.fromEntries(Object.entries({
   "Ek Pyali Mohabbat Wali": "1561336526-2914f13ceb36",
   "Kulhad Wala Ishq": "1762708156343-26472227daeb",
@@ -228,41 +228,18 @@ const MENU_PHOTOS = Object.fromEntries(Object.entries({
   "Chicken Tikka Grilled Sandwich": "1785960072741-a049c641f795",
   "Sweet Corn Soup": "menu-corn-soup",
   "Veg Hot & Sour Soup": "menu-vegetable-soup",
-  "Veg Manchow Soup": "menu-manchow-soup",
-  "Veg Burger": "menu-veg-burger-1",
-  "Double Veg Grilled Burger": "menu-veg-burger-1",
-  "Best Cheese Burger in Town (Veg)": "menu-veg-burger-2",
-  "Veg Grilled Burger": "menu-veg-burger-3",
+  "Veg Manchow Soup": "menu-vegetable-soup",
+  "Veg Burger": "menu-veg-burger-4",
+  "Double Veg Grilled Burger": "menu-veg-burger-4",
+  "Best Cheese Burger in Town (Veg)": "menu-veg-burger-4",
+  "Veg Grilled Burger": "menu-veg-burger-4",
   "Veg Burger with Cheese": "menu-veg-burger-4",
-  "Chilli Baby Corn": "menu-chilli-baby-corn",
-  "Crispy Baby Corn": "menu-baby-corn",
-  "Classic Chilly Paneer": "menu-paneer-pan",
-  "Paneer Hot Garlic": "menu-paneer-pan",
-  "Fried Rice": "menu-veg-fried-rice",
-  "Paneer Mushroom Fried Rice": "menu-veg-fried-rice",
-  "Dragon Fire Paneer Fried Rice": "menu-veg-fried-rice-2",
-  "Egg Fried Rice": "menu-egg-fried-rice",
-  "Manchurian": "menu-manchurian",
-  "Blue Heaven": "menu-blue-drink",
   "Choice of Juice": "menu-orange-juice",
   "Lychee Desire": "menu-lychee",
-  "Pineapple Shake": "menu-pineapple",
-  "Masala Lemonade": "menu-lemonade",
-  "Chicken Hot & Sour Soup": "menu-chicken-soup",
+  "Chicken Hot & Sour Soup": "menu-chicken-soup-2",
   "Chicken Peking Soup": "menu-chicken-soup-2",
-  "Chicken Manchow Soup": "menu-manchow-soup-2",
-  "Veg Cutlet": "menu-veg-cutlet",
-  "Fish Cutlet": "menu-fish-cutlet",
-  "Veg Sizzler": "menu-veg-sizzler",
-  "Non Veg Sizzler": "menu-sizzler",
+  "Chicken Manchow Soup": "menu-chicken-soup-2",
   "Crispy Assorted Veg in Schezwan Sauce": "menu-mushrooms",
-  "Plain Sweet Corn": "menu-corn-cup",
-  "Cheese Sweet Corn": "menu-corn-cup",
-  "Magic Masala Corn": "menu-corn-masala",
-  "Chilli & Oregano Corn": "menu-corn-masala",
-  "BBQ Sweet Corn": "menu-corn-peppers",
-  "Peri Peri Corn": "menu-corn-peppers",
-  "Corn Salt & Pepper": "menu-corn-peppers",
 }).map(([name, id]) => [plain(name), id]));
 const dishPhoto = (m) => m.image || MENU_PHOTOS[plain(m.name)] || "";
 function applyMenu(list) {
