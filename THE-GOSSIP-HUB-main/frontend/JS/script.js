@@ -177,6 +177,60 @@ let menuCats = [];
 let menuError = "";
 const menuSubs = []; // called whenever the live menu arrives, changes or fails to load
 const plain = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/* Stock photos for live dishes, by dish name (files in images/photos). An image link added in the admin
+   panel always wins. Dishes without a fitting photo show their first letter: never put a photo with
+   meat on a veg dish. */
+const MENU_PHOTOS = Object.fromEntries(Object.entries({
+  "Ek Pyali Mohabbat Wali": "1561336526-2914f13ceb36",
+  "Kulhad Wala Ishq": "1762708156343-26472227daeb",
+  "Soft Drink": "1556679343-c7306c1976bc",
+  "Sukoon Wali Coffee": "1555251415-4716d9d0b8af",
+  "Aloo Tikki Burger": "1723575992108-ebd3194f8774",
+  "Chicken Burger": "1763689389824-dd2cea2e5772",
+  "Chicken Burger with Cheese": "1776260486895-a35357e2505b",
+  "Chicken Grilled Burger": "1610440042657-612c34d95e9f",
+  "Double Chicken Grilled Burger": "1568901346375-23c9450c58cd",
+  "Egg Burger": "1541657267876-788b156193bc",
+  "Chilly Garlic Noodles": "menu-spicy-noodles",
+  "Schezwan Noodles": "menu-spicy-noodles",
+  "Classic Hakka Noodles": "1684707878393-02606f779d7f",
+  "Singapori Noodles": "1684707878393-02606f779d7f",
+  "Spring Roll": "menu-spring-rolls",
+  "Truffle Mushroom Chilli": "menu-mushrooms",
+  "Crispy Chilli Potato": "1762303441992-ab59156602a4",
+  "Crispy Honey Chilli Potato": "1762303441992-ab59156602a4",
+  "Chicken Cutlet": "menu-chicken-cutlet",
+  "Fish Finger with Tartar Sauce": "menu-fish-fingers",
+  "Grilled Chicken with BBQ Sauce": "menu-grilled-chicken",
+  "Grilled Fish with Lemon Butter Sauce": "menu-grilled-fish",
+  "Broken Brownie Shake": "1775708838877-a3b8d7383c31",
+  "Kitkat Candy Delight Shake": "1775708838877-a3b8d7383c31",
+  "Chocolate Freak Shake": "1572490122747-3968b75cc699",
+  "Dark Fantasy Shake": "1572490122747-3968b75cc699",
+  "Oreo Cookies Shake": "1572490122747-3968b75cc699",
+  "Cold Coffee Shake": "1517701550927-30cf4ba1dba5",
+  "Mango Shake": "1623065422902-30a2d299bbe4",
+  "Strawberry Shake": "1579954115545-a95591f28bfc",
+  "Virgin Mojito": "1775717427643-2b0fc39a81f8",
+  "Watermelon Fizz": "1683531658992-b78c311900a3",
+  "Butter Garlic Chilli Momos": "1647999019630-dabe1a837693",
+  "Chicken Fried Momos": "1625220194771-7ebdea0b70b9",
+  "Veg Fried Momos": "1625220194771-7ebdea0b70b9",
+  "Chicken Steamed Momos": "1694923450868-b432a8ee52aa",
+  "Veg Steamed Momos": "1534422298391-e4f8c172dddb",
+  "Pan Fried Momos Chilli Sauce": "1738608084602-f9543952188e",
+  "Red Sauce Pasta": "1776810250123-119d15036790",
+  "Cheese Grilled Sandwich": "1528736235302-52922df5c122",
+  "Herb Cheese Mushroom Grilled Sandwich": "1528735602780-2552fd46c7af",
+  "Paneer Tikka Grilled Sandwich": "1768966741319-0ab742d22eb8",
+  "Vegetable Coleslaw Sandwich": "1655279562015-047c3da9a271",
+  "Chicken Jungliee Sandwich": "1785960072642-e98ddac27218",
+  "Chicken Tikka Grilled Sandwich": "1785960072741-a049c641f795",
+  "Sweet Corn Soup": "menu-corn-soup",
+  "Veg Hot & Sour Soup": "menu-vegetable-soup",
+  "Veg Manchow Soup": "menu-vegetable-soup",
+}).map(([name, id]) => [plain(name), id]));
+const dishPhoto = (m) => m.image || MENU_PHOTOS[plain(m.name)] || "";
 function applyMenu(list) {
   const seen = new Map();
   dishes = list.map((m) => {
@@ -193,7 +247,7 @@ function applyMenu(list) {
       veg: m.foodType !== "nonveg",
       both: m.foodType === "both",
       available: m.available,
-      image: m.image || "",
+      image: dishPhoto(m),
       alt: m.name,
       moods: [],
     };
@@ -378,14 +432,14 @@ function addLiveItem(item, variant, opts = {}) {
     menuItemId: item._id,
     variantLabel: variant.label,
     name: item.name,
-    image: item.image || "",
+    image: dishPhoto(item),
     size: item.variants.length > 1 ? variant.label : undefined,
     unitPrice: variant.price,
     veg: item.foodType,
     note: opts.note || "",
   }, qty);
   if (opts.note !== undefined) store.update(key, { note: opts.note });
-  if (opts.from) flyToCart(opts.from, item.image || "images/logo-the.png");
+  if (opts.from) flyToCart(opts.from, dishPhoto(item) ? img(dishPhoto(item)) : "images/logo-the.png");
   notify(`${item.name}${item.variants.length > 1 ? ` (${variant.label})` : ""} added`);
   return true;
 }
