@@ -465,7 +465,8 @@ window.GossipCart = {
   replace: (lines) => store.replace(lines),
   clear: () => store.clear(),
   addLiveItem,
-  open: () => cartDrawer.open(),
+  photo: (line) => photo(line.image, ""),
+  open: (step) => cartDrawer.open(step),
   close: () => cartDrawer.close(),
 };
 
@@ -582,86 +583,20 @@ function notify(msg) {
   cartButton.bump();
 }
 
-/* ═══════════════ CART DRAWER ═══════════════ */
+/* ═══════════════ CART DRAWER ═══════════════
+   This is the sliding panel only. Its content (dishes, order details, confirmation) comes from
+   window.GossipCheckout in customer.js. */
 const cartDrawer = (() => {
   const root = $("#cart-drawer");
   let isOpen = false;
   let lastFocus = null;
 
-  function linesHtml() {
-    return store.lines
-      .map(
-        (l) => `
-      <li data-key="${escapeHtml(l.key)}" class="flex gap-3 rounded-[22px] bg-white p-3 shadow-sm">
-        <span class="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-peach">${photo(l.image, "")}</span>
-        <div class="flex min-w-0 flex-1 flex-col">
-          <div class="flex items-start justify-between gap-2">
-            <p class="font-bold leading-tight">${escapeHtml(l.name)}${l.size ? `<span class="ml-1 rounded-md bg-peach px-1.5 py-0.5 text-xs font-bold">${l.size}</span>` : ""}</p>
-            <button data-act="remove" class="-m-2 grid h-9 w-9 shrink-0 place-items-center rounded-full text-espresso/50 transition hover:bg-cherry/10 hover:text-cherry" aria-label="Remove ${escapeHtml(l.name)}">${icon("trash", "h-4 w-4")}</button>
-          </div>
-          ${l.parts ? `<p class="mt-0.5 text-xs text-espresso/60">${escapeHtml(l.parts.join(" + "))}</p>` : ""}
-          ${l.note ? `<p class="cart-note">“${escapeHtml(l.note)}”</p>` : ""}
-          <div class="mt-auto flex items-center justify-between pt-2">
-            <div class="flex h-9 items-center rounded-full bg-cream ring-1 ring-espresso/10">
-              <button data-act="dec" class="grid h-9 w-9 place-items-center" aria-label="Decrease ${escapeHtml(l.name)}">${icon("minus", "h-3.5 w-3.5")}</button>
-              <span class="w-6 text-center text-sm font-bold">${l.qty}</span>
-              <button data-act="inc" class="grid h-9 w-9 place-items-center" aria-label="Increase ${escapeHtml(l.name)}">${icon("plus", "h-3.5 w-3.5")}</button>
-            </div>
-            <span class="price font-display text-lg text-cherry">${rupee(l.unitPrice * l.qty)}</span>
-          </div>
-        </div>
-      </li>`,
-      )
-      .join("");
-  }
-
-  function bodyHtml() {
-    const n = store.count;
-    const head = `
-      <header class="flex items-center justify-between border-b border-espresso/10 px-5 py-4 sm:px-6">
-        <div>
-          <h2 id="cart-title" class="font-display text-2xl uppercase">Your cart</h2>
-          <p class="text-sm text-espresso/60">${n} item${n === 1 ? "" : "s"}</p>
-        </div>
-        <button data-act="close" class="grid h-11 w-11 place-items-center rounded-full bg-white ring-1 ring-espresso/10 transition hover:bg-espresso hover:text-cream" aria-label="Close cart">${icon("x", "h-5 w-5")}</button>
-      </header>`;
-    if (!store.lines.length)
-      return `${head}
-      <div class="flex flex-1 flex-col items-center justify-center p-8 text-center">
-        <div class="cart-empty-icon grid h-24 w-24 place-items-center rounded-full bg-peach">${icon("shopping-bag", "h-10 w-10 text-cherry")}</div>
-        <p class="mt-5 font-display text-2xl uppercase">Nothing to gossip about yet</p>
-        <p class="mt-2 max-w-[28ch] text-espresso/60">Your cart is empty. Find something delicious on the menu.</p>
-        <a href="menu.html" data-act="close" class="btn btn-primary mt-6">Browse the menu</a>
-      </div>`;
-    return `${head}
-      <ul class="flex-1 space-y-3 overflow-y-auto px-5 py-4 sm:px-6">${linesHtml()}</ul>
-      <footer class="border-t border-espresso/10 bg-white/60 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">
-        <dl class="space-y-1.5">
-          <div class="flex justify-between text-espresso/70"><dt>Subtotal</dt><dd>${rupee(store.subtotal)}</dd></div>
-          <div class="flex justify-between text-xl font-bold"><dt>Total</dt><dd class="price font-display text-cherry">${rupee(store.subtotal)}</dd></div>
-        </dl>
-        <a href="order.html#checkout" data-act="checkout" class="btn btn-primary btn-lg mt-4 w-full justify-between"><span>Checkout</span>${icon("arrow-right", "h-5 w-5")}</a>
-        <p class="mt-2 text-center text-xs text-espresso/60">Dine-in, pre-order for pickup or hostel delivery.</p>
-        <button data-act="clear" class="mt-3 w-full rounded-full py-2 text-sm font-semibold text-espresso/60 hover:text-cherry">Clear cart</button>
-      </footer>`;
-  }
-
-  function render() {
-    if (!isOpen) return;
-    const aside = $("aside", root);
-    const scroll = $("ul", aside);
-    const top = scroll ? scroll.scrollTop : 0;
-    aside.innerHTML = bodyHtml();
-    const ul = $("ul", aside);
-    if (ul) ul.scrollTop = top;
-  }
-
   function onKey(e) {
     if (e.key === "Escape") close();
   }
 
-  function open() {
-    if (isOpen) return;
+  function open(step) {
+    if (isOpen || !window.GossipCheckout) return;
     isOpen = true;
     lastFocus = document.activeElement;
     root.innerHTML = `
@@ -669,12 +604,10 @@ const cartDrawer = (() => {
         <div data-act="close" class="cart-backdrop absolute inset-0 bg-espresso/60 backdrop-blur-sm"></div>
         <aside class="absolute inset-y-0 right-0 flex w-full flex-col bg-cream shadow-2xl sm:w-[440px] sm:rounded-l-[32px]"></aside>
       </div>`;
-    render();
     const aside = $("aside", root);
+    window.GossipCheckout.mount(aside, step);
     animate($(".cart-backdrop", root), [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
     animate(aside, [{ transform: "translateX(100%)" }, { transform: "none" }], { duration: 520, easing: EASE });
-    const empty = $(".cart-empty-icon", root);
-    animate(empty, [{ transform: "scale(.6) rotate(-10deg)" }, { transform: "none" }], { duration: 500, easing: SPRING });
     scrollLock.on();
     setTimeout(() => { const b = $('[aria-label="Close cart"]', root); b && b.focus(); }, 50);
     window.addEventListener("keydown", onKey);
@@ -683,6 +616,7 @@ const cartDrawer = (() => {
   function close() {
     if (!isOpen) return;
     isOpen = false;
+    window.GossipCheckout.unmount();
     window.removeEventListener("keydown", onKey);
     scrollLock.off();
     const wrap = root.firstElementChild;
@@ -694,27 +628,11 @@ const cartDrawer = (() => {
   }
 
   root.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-act]");
-    if (!btn) return;
-    const act = btn.dataset.act;
-    const li = btn.closest("li[data-key]");
-    const key = li && li.dataset.key;
-    const line = key && store.lines.find((l) => l.key === key);
-    if (act === "close") close();
-    else if (act === "checkout" && document.body.dataset.page === "order") {
-      // already on the ordering page: just close the drawer and jump to the checkout panel
-      e.preventDefault();
-      close();
-      window.dispatchEvent(new CustomEvent("gossip:checkout"));
-    }
-    else if (act === "clear") store.clear();
-    else if (act === "remove" && line) {
-      const a = animate(li, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(60px)" }], { duration: 250, fill: "forwards" });
-      a ? (a.onfinish = () => store.remove(key)) : store.remove(key);
-    } else if (act === "dec" && line) store.setQty(key, line.qty - 1);
-    else if (act === "inc" && line) store.setQty(key, line.qty + 1);
+    const b = e.target.closest('[data-act="close"]');
+    if (!b) return;
+    e.preventDefault(); // "Add more dishes" is a link, but on the menu page closing the cart is enough
+    close();
   });
-  store.subscribe(render);
   return { open, close };
 })();
 
@@ -1156,7 +1074,7 @@ const mobileNav = (() => {
 
 /* ═══════════════ PAGES (index.html, about.html, menu.html, gallery.html, contact.html) ═══════════════
    Each page's <body data-page="…"> says which page it is. */
-const PAGES = { home: "index.html", about: "about.html", menu: "menu.html", gallery: "gallery.html", contact: "contact.html", order: "order.html", account: "account.html", login: "login.html" };
+const PAGES = { home: "index.html", about: "about.html", menu: "menu.html", gallery: "gallery.html", contact: "contact.html", account: "account.html", login: "login.html" };
 const routeHooks = {}; // page → { enter() }
 
 const router = (() => {

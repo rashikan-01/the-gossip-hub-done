@@ -5,7 +5,7 @@
 const API = window.GossipAPI;
 const Cart = window.GossipCart;
 const page = document.body.dataset.page;
-if (!API || !["login", "account", "order"].includes(page)) return;
+if (!API) return;
 
 /* ─────────── helpers ─────────── */
 const $ = (s, r = document) => r.querySelector(s);
@@ -100,7 +100,7 @@ document.addEventListener("click", (e) => {
   b.setAttribute("aria-label", show ? "Hide PIN" : "Show PIN");
 });
 /* PIN and phone fields only take digits. */
-document.addEventListener("input", (e) => {
+if (["login", "account"].includes(page)) document.addEventListener("input", (e) => {
   const t = e.target;
   if (t.matches('input[name="pin"], input[name="pin2"], input[name="currentPin"]')) t.value = t.value.replace(/\D/g, "").slice(0, 6);
   if (t.matches('input[type="tel"]')) t.value = t.value.replace(/[^\d]/g, "").slice(0, 10);
@@ -139,7 +139,7 @@ function loginPage() {
     order: "Log in or create an account to place your order. Your cart is saved.",
     favourites: "Log in or create an account to save your favourite dishes.",
   };
-  const notice = notices[params.get("msg")] || (params.get("next") && params.get("next").startsWith("order") ? notices.order : "");
+  const notice = notices[params.get("msg")] || (params.get("next") && params.get("next").endsWith("#cart") ? notices.order : "");
   if (notice) {
     const p = document.createElement("p");
     p.className = "form-notice";
@@ -732,9 +732,14 @@ function orderDetails(type, { table, date, time, hostel }) {
   return { body: { orderType: "preorder", pickupTime: when.toISOString() } };
 }
 
-/* ═══════════════ ORDER (checkout only: dishes are chosen on the Menu page) ═══════════════ */
-function orderPage() {
-  const aside = $("#checkout");
+/* ═══════════════ CART → ORDER (inside the cart panel, on every page) ═══════════════
+   Steps: "cart" (dishes) → "details" (table / pickup / delivery, payment) → "done". */
+function checkout() {
+  const host = $("#cart-drawer"); // stays on the page; the panel inside it is new each time it opens
+  if (!host || !Cart) return;
+  let aside = null; // the open panel, or null
+  let step = "cart";
+  let placed = null; // the order that was just placed
   const DRAFT = "gossiphub-order-draft";
   const params = new URLSearchParams(location.search);
 
@@ -769,7 +774,7 @@ function orderPage() {
     } catch (err) {
       menuError = `We couldn't check today's menu. ${err.message}`;
     }
-    renderCheckout();
+    render();
   }
 
   /* ── cart lines checked against the live menu ── */
@@ -807,6 +812,7 @@ function orderPage() {
     return `
       <li class="co-line ${problem ? "has-problem" : ""}" data-key="${esc(l.key)}">
         <div class="co-line__top">
+          <span class="co-line__img">${Cart.photo(l)}</span>
           <p class="co-line__name">${esc(l.name)}${l.size ? ` <span class="tag">${esc(l.size)}</span>` : ""}</p>
           <span class="price">${rupee(l.unitPrice * l.qty)}</span>
         </div>
@@ -832,66 +838,76 @@ function orderPage() {
       </li>`;
   }
 
-  function renderCheckout() {
-    if (!aside || aside.dataset.mode === "done") return;
-    const lines = menu.length ? resolveLines() : Cart.lines.map((l) => ({ line: l }));
-    const problems = lines.filter((x) => x.problem).length;
-    const subtotal = lines.filter((x) => !x.problem).reduce((s, x) => s + x.line.unitPrice * x.line.qty, 0);
-    const count = Cart.count;
-    const loggedIn = API.isCustomer();
-    const who = API.customer();
-    const canPlace = count > 0 && !problems && menu.length > 0 && !submitting;
+  const headHtml = (title, sub, back) => `
+    <header class="cd-head">
+      ${back ? '<button type="button" class="cd-round" data-back aria-label="Back to your cart">←</button>' : ""}
+      <div class="cd-head__text"><h2 id="cart-title" class="card-title">${title}</h2>${sub ? `<p class="muted small">${sub}</p>` : ""}</div>
+      <button type="button" class="cd-round" data-act="close" aria-label="Close cart">×</button>
+    </header>`;
 
+  function render() {
+    if (!aside) return;
+    const count = Cart.count;
+    if (step === "done") return renderDone();
     if (!count) {
-      aside.innerHTML = `
-        <div class="co-card co-blank">
-          <h2 id="checkout-h" class="card-title">Your cart is empty</h2>
-          <p class="muted">Pick something tasty from the menu, then come back here to place your order.</p>
-          <a href="menu.html" class="btn btn-primary btn-lg">Browse the menu</a>
+      step = "cart";
+      aside.innerHTML = `${headHtml("Your cart")}
+        <div class="cd-body cd-empty">
+          <p class="card-title">Nothing to gossip about yet</p>
+          <p class="muted">Your cart is empty. Find something delicious on the menu.</p>
+          <a href="menu.html" ${page === "menu" ? 'data-act="close"' : ""} class="btn btn-primary">Browse the menu</a>
         </div>`;
       return;
     }
-    aside.innerHTML = `
-      <div class="co-card">
-        <div class="co-head">
-          <h2 id="checkout-h" class="card-title">Your dishes</h2>
-          <span class="muted">${count} item${count === 1 ? "" : "s"}</span>
-        </div>
-        <ul class="co-lines">${lines.map(lineHtml).join("")}</ul>
-        <div class="field">
-          <label for="co-note">Note for the kitchen <span class="muted">(optional)</span></label>
-          <textarea id="co-note" rows="2" maxlength="300" placeholder="Allergies, celebrations, anything we should know" data-draft="note">${esc(draft.note)}</textarea>
-        </div>
-        <div class="co-foot">
-          <a href="menu.html" class="btn btn-secondary btn-sm">+ Add more dishes</a>
-          <button type="button" class="link-btn" data-clear>Clear cart</button>
-        </div>
-      </div>
-      <div class="co-card">
-        <h2 class="card-title">Order details</h2>
+    const old = $(".cd-body", aside);
+    const keep = old && old.dataset.step === step ? old.scrollTop : 0;
+    const lines = menu.length ? resolveLines() : Cart.lines.map((l) => ({ line: l }));
+    const problems = lines.filter((x) => x.problem).length;
+    const total = lines.filter((x) => !x.problem).reduce((s, x) => s + x.line.unitPrice * x.line.qty, 0);
+    const totalHtml = `<div class="cd-total"><span>Total</span><strong class="price">${rupee(total)}</strong></div>`;
+    const problemHtml = problems ? `<p class="form-alert">${problems} item${problems === 1 ? " needs" : "s need"} attention before you can order.</p>` : "";
+    const menuHtml = menuError ? `<p class="form-alert" role="alert">${esc(menuError)} <button type="button" class="link-btn" data-menu-retry>Try again</button></p>` : "";
+    const items = `${count} item${count === 1 ? "" : "s"}`;
 
-        <div class="seg" role="radiogroup" aria-label="How would you like it?">
-          <button type="button" role="radio" aria-checked="${draft.type === "dinein"}" data-type="dinein">Dine-in</button>
-          <button type="button" role="radio" aria-checked="${draft.type === "preorder"}" data-type="preorder">Pickup</button>
-          <button type="button" role="radio" aria-checked="${draft.type === "delivery"}" data-type="delivery">Delivery</button>
+    if (step === "cart") {
+      aside.innerHTML = `${headHtml("Your cart", items)}
+        <div class="cd-body" data-step="cart">
+          <ul class="co-lines">${lines.map(lineHtml).join("")}</ul>
+          <div class="co-foot">
+            <a href="menu.html" ${page === "menu" ? 'data-act="close"' : ""} class="btn btn-secondary btn-sm">+ Add more dishes</a>
+            <button type="button" class="link-btn" data-clear>Clear cart</button>
+          </div>
         </div>
-        ${draft.type === "dinein"
-          ? `<div class="field">
-              <label for="co-table">Table number</label>
-              <input id="co-table" type="number" inputmode="numeric" min="1" max="${MAX_TABLES}" value="${esc(draft.table)}" placeholder="Find it on your table (1–${MAX_TABLES})" data-draft="table" />
-            </div>`
-          : draft.type === "delivery"
-          ? `<div class="field">
-              <label for="co-hostel">Hostel name</label>
-              <input id="co-hostel" type="text" maxlength="${MAX_HOSTEL_NAME}" value="${esc(draft.hostel)}" placeholder="e.g. Block A" data-draft="hostel" />
-            </div>
-            <p class="muted small">Hostel delivery only. We'll call ${who && who.phone ? esc(fmtPhone(who.phone)) : "your registered number"} when we arrive.</p>`
-          : `<div class="field-row">
-              <div class="field"><label for="co-date">Pickup date</label><input id="co-date" type="date" min="${pickDefault.min}" max="${pickDefault.max}" value="${esc(draft.date)}" data-draft="date" /></div>
-              <div class="field"><label for="co-time">Pickup time</label><input id="co-time" type="time" value="${esc(draft.time)}" data-draft="time" /></div>
-            </div>
-            <p class="muted small">At least ${PREORDER_MIN_MINUTES} minutes from now, up to ${PREORDER_MAX_DAYS} days ahead.</p>`}
-
+        <footer class="cd-foot">${problemHtml}${menuHtml}${totalHtml}
+          <button type="button" class="btn btn-primary btn-lg w-full" data-next ${problems ? "disabled" : ""}>Continue to order</button>
+        </footer>`;
+    } else {
+      const who = API.customer();
+      const canPlace = !problems && menu.length > 0 && !submitting;
+      const next = encodeURIComponent(`${["login", "order"].includes(page) ? "menu.html" : location.pathname.split("/").pop() || "index.html"}#cart`);
+      aside.innerHTML = `${headHtml("Order details", items, true)}
+        <div class="cd-body" data-step="details">
+          <div class="seg" role="radiogroup" aria-label="How would you like it?">
+            <button type="button" role="radio" aria-checked="${draft.type === "dinein"}" data-type="dinein">Dine-in</button>
+            <button type="button" role="radio" aria-checked="${draft.type === "preorder"}" data-type="preorder">Pickup</button>
+            <button type="button" role="radio" aria-checked="${draft.type === "delivery"}" data-type="delivery">Delivery</button>
+          </div>
+          ${draft.type === "dinein"
+            ? `<div class="field">
+                <label for="co-table">Table number</label>
+                <input id="co-table" type="number" inputmode="numeric" min="1" max="${MAX_TABLES}" value="${esc(draft.table)}" placeholder="Find it on your table (1–${MAX_TABLES})" data-draft="table" />
+              </div>`
+            : draft.type === "delivery"
+            ? `<div class="field">
+                <label for="co-hostel">Hostel name</label>
+                <input id="co-hostel" type="text" maxlength="${MAX_HOSTEL_NAME}" value="${esc(draft.hostel)}" placeholder="e.g. Block A" data-draft="hostel" />
+              </div>
+              <p class="muted small">Hostel delivery only. We'll call ${who && who.phone ? esc(fmtPhone(who.phone)) : "your registered number"} when we arrive.</p>`
+            : `<div class="field-row">
+                <div class="field"><label for="co-date">Pickup date</label><input id="co-date" type="date" min="${pickDefault.min}" max="${pickDefault.max}" value="${esc(draft.date)}" data-draft="date" /></div>
+                <div class="field"><label for="co-time">Pickup time</label><input id="co-time" type="time" value="${esc(draft.time)}" data-draft="time" /></div>
+              </div>
+              <p class="muted small">At least ${PREORDER_MIN_MINUTES} minutes from now, up to ${PREORDER_MAX_DAYS} days ahead.</p>`}
           <fieldset class="field">
             <legend>Payment</legend>
             <div class="seg seg--sm" role="radiogroup" aria-label="Payment">
@@ -899,41 +915,48 @@ function orderPage() {
               <button type="button" role="radio" aria-checked="${draft.payment === "upi"}" data-pay="upi">UPI</button>
             </div>
           </fieldset>
-          <dl class="co-totals">
-            <div><dt>Subtotal</dt><dd>${rupee(subtotal)}</dd></div>
-            <div class="co-totals__total"><dt>Total</dt><dd class="price">${rupee(subtotal)}</dd></div>
-          </dl>
-          ${problems ? `<p class="form-alert">${problems} item${problems === 1 ? " needs" : "s need"} attention before you can order.</p>` : ""}
-          ${menuError ? `<p class="form-alert" role="alert">${esc(menuError)} <button type="button" class="link-btn" data-menu-retry>Try again</button></p>` : ""}
+          <div class="field">
+            <label for="co-note">Note for the kitchen <span class="muted">(optional)</span></label>
+            <textarea id="co-note" rows="2" maxlength="300" placeholder="Allergies, celebrations, anything we should know" data-draft="note">${esc(draft.note)}</textarea>
+          </div>
+        </div>
+        <footer class="cd-foot">${problemHtml}${menuHtml}
           ${checkoutError ? `<p class="form-alert" role="alert">${esc(checkoutError)}</p>` : ""}
-          ${loggedIn
-            ? `<button type="button" class="btn btn-primary btn-lg w-full co-place" data-place ${canPlace ? "" : "disabled"}>${submitting ? '<span class="spinner spinner--sm" aria-hidden="true"></span>Placing order…' : !menu.length && !menuError ? "Checking today's menu…" : `Place order · ${rupee(subtotal)}`}</button>
-               <p class="muted small co-who">Ordering as ${esc(who ? who.name : "")} · <a href="account.html">My account</a></p>`
-            : `<a class="btn btn-primary btn-lg w-full" href="login.html?next=${encodeURIComponent("order.html#checkout")}">Log in to place order</a>
-               <p class="muted small co-who">New here? <a href="login.html?tab=register&next=${encodeURIComponent("order.html#checkout")}">Create an account</a> — it takes 10 seconds.</p>`}
-      </div>`;
+          ${totalHtml}
+          ${API.isCustomer()
+            ? `<button type="button" class="btn btn-primary btn-lg w-full co-place" data-place ${canPlace ? "" : "disabled"}>${submitting ? '<span class="spinner spinner--sm" aria-hidden="true"></span>Placing order…' : !menu.length && !menuError ? "Checking today's menu…" : `Place order · ${rupee(total)}`}</button>
+               <p class="muted small co-who">Ordering as ${esc(who ? who.name : "")}</p>`
+            : `<a class="btn btn-primary btn-lg w-full" href="login.html?next=${next}">Log in to place order</a>
+               <p class="muted small co-who">New here? <a href="login.html?tab=register&next=${next}">Create an account</a>. Your cart is saved.</p>`}
+        </footer>`;
+    }
+    const body = $(".cd-body", aside);
+    if (body) body.scrollTop = keep;
     if (editing) { const inp = $("[data-note-input]", aside); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
   }
 
-  aside.addEventListener("input", (e) => {
+  host.addEventListener("input", (e) => {
     const k = e.target.dataset.draft;
     if (k) { draft[k] = e.target.value; saveDraft(); checkoutError = ""; }
   });
-  aside.addEventListener("keydown", (e) => {
+  host.addEventListener("keydown", (e) => {
     if (e.target.matches("[data-note-input]")) {
       if (e.key === "Enter") { e.preventDefault(); $("[data-note-save]", aside).click(); }
-      if (e.key === "Escape") { editing = null; renderCheckout(); }
+      if (e.key === "Escape") { e.stopPropagation(); editing = null; render(); } // only leave the note, not the cart
     }
   });
 
-  aside.addEventListener("click", async (e) => {
+  const goTo = (s) => { step = s; checkoutError = ""; editing = null; render(); const b = $("[data-back], [data-next]", aside); if (b) b.focus(); };
+  host.addEventListener("click", async (e) => {
     const t = e.target;
-    if (aside.dataset.mode === "done") return;
+    if (!aside || step === "done") return;
+    if (t.closest("[data-next]")) return goTo("details");
+    if (t.closest("[data-back]")) return goTo("cart");
     const ty = t.closest("[data-type]");
-    if (ty) { draft.type = ty.dataset.type; saveDraft(); checkoutError = ""; return renderCheckout(); }
+    if (ty) { draft.type = ty.dataset.type; saveDraft(); checkoutError = ""; return render(); }
     const pay = t.closest("[data-pay]");
-    if (pay) { draft.payment = pay.dataset.pay; saveDraft(); return renderCheckout(); }
-    if (t.closest("[data-menu-retry]")) { menuError = null; renderCheckout(); return loadMenu(); }
+    if (pay) { draft.payment = pay.dataset.pay; saveDraft(); return render(); }
+    if (t.closest("[data-menu-retry]")) { menuError = null; render(); return loadMenu(); }
     if (t.closest("[data-clear]")) { if (confirm("Remove everything from your cart?")) Cart.clear(); return; }
     if (t.closest("[data-place]")) return placeOrder(t.closest("[data-place]"));
     const li = t.closest("[data-key]");
@@ -944,29 +967,28 @@ function orderPage() {
     const q = t.closest("[data-qty]");
     if (q) return Cart.setQty(key, line.qty + Number(q.dataset.qty));
     if (t.closest("[data-remove]")) { if (editing === key) editing = null; return Cart.remove(key); }
-    if (t.closest("[data-note-edit]")) { editing = key; return renderCheckout(); }
+    if (t.closest("[data-note-edit]")) { editing = key; return render(); }
     if (t.closest("[data-note-save]")) {
       const v = $("[data-note-input]", li).value.trim().slice(0, 200);
       editing = null;
-      if (v === (line.note || "")) return renderCheckout();
+      if (v === (line.note || "")) return render();
       Cart.update(key, { note: v });
-      flash(v ? "Customisation saved" : "Note removed");
     }
   });
 
   async function placeOrder(btn) {
     checkoutError = "";
-    if (!API.isCustomer()) return toLogin();
+    if (!API.isCustomer()) return render(); // logged out in the meantime: shows the login button
     const details = orderDetails(draft.type, draft);
     if (details.error) {
       checkoutError = details.error;
-      renderCheckout();
-      const field = $({ dinein: "#co-table", delivery: "#co-hostel" }[draft.type] || "#co-time", aside);
+      render();
+      const field = aside && $({ dinein: "#co-table", delivery: "#co-hostel" }[draft.type] || "#co-time", aside);
       if (field) field.focus();
       return;
     }
     submitting = true;
-    renderCheckout();
+    render();
     try {
       // availability can change while the page is open: check against the latest menu first
       menu = await API.getMenu();
@@ -974,8 +996,8 @@ function orderPage() {
       const lines = resolveLines();
       if (lines.some((x) => x.problem)) {
         submitting = false;
-        checkoutError = "Some items changed since you added them. Please review your cart.";
-        return renderCheckout();
+        step = "cart";
+        return render(); // the cart marks the dishes that changed
       }
       const items = lines.map(({ line, item }) => ({
         menuItemId: item._id,
@@ -985,30 +1007,29 @@ function orderPage() {
       }));
       const order = await API.placeOrder({ ...details.body, items, note: draft.note.trim(), paymentMethod: draft.payment });
       submitting = false;
-      Cart.clear();
+      placed = order;
+      step = "done"; // before clearing, so the empty cart isn't shown
       draft.note = "";
       saveDraft();
-      showConfirmation(order);
+      Cart.clear();
+      Cart.open();
     } catch (err) {
       submitting = false;
-      if (err.status === 401) return toLogin("expired");
-      checkoutError = err.message;
-      renderCheckout();
+      checkoutError = err.status === 401 ? "Your session has ended. Please log in again; your cart is saved." : err.message;
+      render();
     }
   }
 
-  function showConfirmation(o) {
-    const root = $("#order-root");
+  function renderDone() {
+    const o = placed;
     const where = o.orderType === "dinein"
       ? `<strong>Table ${o.tableNumber}</strong> · We'll bring it to your table.`
       : o.orderType === "delivery"
       ? `<strong>Delivery to ${esc(o.hostelName)}</strong> · We'll call ${esc(fmtPhone(o.deliveryPhone))} when we arrive.`
       : `<strong>Pickup ${esc(fmtDateTime(o.pickupTime))}</strong> · Collect it at the counter.`;
-    aside.dataset.mode = "done";
-    root.innerHTML = `
-      <section class="card confirm" aria-labelledby="confirm-h" tabindex="-1">
+    aside.innerHTML = `${headHtml("Order placed!")}
+      <section class="cd-body confirm" role="status">
         <span class="confirm__tick" aria-hidden="true">✓</span>
-        <h2 id="confirm-h" class="confirm__title font-display">Order placed!</h2>
         <p class="confirm__id">Order #${shortId(o._id)} · ${statusBadge(o.status)}</p>
         <p>${where}</p>
         <ul class="order-items">
@@ -1018,31 +1039,36 @@ function orderPage() {
         <p class="confirm__total">Total <span class="price">${rupee(o.total)}</span> · ${payLabel(o)}</p>
         <div class="confirm__actions">
           <a href="account.html" class="btn btn-primary">Track my order</a>
-          <a href="menu.html" class="btn btn-secondary">Order something else</a>
+          <a href="menu.html" ${page === "menu" ? 'data-act="close"' : ""} class="btn btn-secondary">Order something else</a>
         </div>
       </section>`;
-    const sec = $(".confirm", root);
-    sec.scrollIntoView({ behavior: "smooth", block: "start" });
-    sec.focus({ preventScroll: true });
   }
 
-  const goCheckout = () => {
-    aside.scrollIntoView({ behavior: "smooth", block: "start" });
-    aside.focus({ preventScroll: true });
+  window.addEventListener("gossip:expired", () => render());
+  Cart.subscribe(render);
+
+  window.GossipCheckout = {
+    mount(el, at) {
+      aside = el;
+      if (at && step !== "done") step = at;
+      render();
+      if (step !== "done" && Cart.count) loadMenu(); // prices and sold-out dishes are checked each time
+    },
+    unmount() {
+      aside = null;
+      editing = null;
+      checkoutError = "";
+      if (!submitting) step = "cart";
+    },
   };
-  window.addEventListener("gossip:checkout", goCheckout);
-  window.addEventListener("gossip:expired", () => renderCheckout());
-
-  Cart.subscribe(() => {
-    if (aside.dataset.mode === "done") return;
-    renderCheckout();
-  });
-
-  renderCheckout();
-  loadMenu().then(() => { if (location.hash === "#checkout" && Cart.count) setTimeout(goCheckout, 300); });
+  // back from the login page: carry on where the customer left off
+  if (location.hash === "#cart") {
+    history.replaceState(null, "", location.pathname + location.search);
+    if (Cart.count) Cart.open("details");
+  }
 }
 
 if (page === "login") loginPage();
 else if (page === "account") accountPage();
-else if (page === "order") orderPage();
+checkout();
 })();
