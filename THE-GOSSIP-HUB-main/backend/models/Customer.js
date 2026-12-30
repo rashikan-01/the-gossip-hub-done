@@ -13,6 +13,7 @@ const customerSchema = new mongoose.Schema(
     pinHash: { type: String, required: true, select: false },
     failedAttempts: { type: Number, default: 0 },
     lockUntil: { type: Date },
+    tokenVersion: { type: Number, default: 0 }, // +1 logs out every session
 
     favourites: [{ type: mongoose.Schema.Types.ObjectId, ref: "MenuItem" }],
 
@@ -28,6 +29,7 @@ const customerSchema = new mongoose.Schema(
         delete ret.pinHash;
         delete ret.failedAttempts;
         delete ret.lockUntil;
+        delete ret.tokenVersion;
         delete ret.__v;
         return ret;
       },

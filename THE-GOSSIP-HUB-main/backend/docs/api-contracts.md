@@ -10,6 +10,7 @@ Errors always look like: `{ "message": "what went wrong" }`
 | POST | /auth/register | `{ name, phone, pin }` | pin is 4 to 6 digits. Returns `{ token, customer }` |
 | POST | /auth/login | `{ phone, pin }` | 5 wrong tries locks the account for 15 minutes |
 | GET | /auth/me | | customer token |
+| PATCH | /auth/pin | `{ currentPin, newPin }` | customer token. Returns a new `{ token, customer }`; every older token stops working. A wrong current PIN is `400` |
 
 ## Menu
 | Method | Route | Who | Notes |
@@ -94,10 +95,31 @@ Moving to `paid` adds a loyalty stamp automatically (one per paid order, max one
 | GET | /contact | staff | `?status=new|resolved&page=1&limit=20` (max `limit` 100, newest first) |
 | PATCH | /contact/:id/status | staff | `{ status }` (`new` or `resolved`) |
 
+## Coffee Catch game leaderboard
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| POST | /game/score | customer | `{ nickname, score }` (`nickname`: 2-24 chars, `score`: integer `0` to `47` based on the 30s round and 650ms spawn interval). Rate limited to 10 requests per minute. Creates or atomically updates the logged-in customer's personal best (never lowers it). Returns `201` on first score or `200` otherwise with `{ nickname, bestScore, isNewBest, updatedAt }`. |
+| GET | /game/leaderboard | public | Top 10 players sorted by `bestScore` descending, then earliest `updatedAt`, then `_id`. Returns `[{ rank, nickname, bestScore }]` only (no customer IDs or phone numbers). |
+| GET | /game/mine | customer | Returns `{ nickname, bestScore, updatedAt }` (`404` if no score saved yet). |
+
+### Client integration notes
+- Fetch `GET /api/game/leaderboard` publicly to render the top 10 table.
+- For logged-in customers, call `GET /api/game/mine` to show their personal best (treat `404` as "not played yet").
+- Moderation (staff): `GET /game/scores?limit=50` lists entries with `id` and the customer's name and phone, `PATCH /game/scores/:id/reset-nickname` replaces the nickname with "Bean Catcher", `DELETE /game/scores/:id` removes the entry.
+- When a round ends, send `POST /api/game/score` with `Authorization: Bearer <customerToken>` and `{ nickname, score }`; handle `429` politely if rate-limited, then refresh the leaderboard when `isNewBest` is `true`.
+## Cafe info
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| GET | /cafe | public | returns the singleton cafe info document (`404` if not yet seeded/created) |
+| PUT | /cafe | owner | creates or replaces the singleton cafe info (`name`, `headline` required; `tagline`, `story` paragraphs array, `openingHours` informational only, `address`, `contact: { phone, email, mapEmbedUrl, mapLink }`, `social: { instagramHandle, instagramUrl, facebookUrl }`). Omitted optional fields reset to `null` (or `[]` for `story`). URLs must use HTTPS. |
+
+Seed initial frontend content with `npm run seed-cafe` (uses `data/cafeData.js`; missing real details stay `null`).
+
 ## Staff login
 | Method | Route | Body |
 |---|---|---|
 | POST | /staff/login | `{ username, password }` returns `{ token, staff }` |
+
 
 ## Gallery (photos stored on Cloudinary)
 
@@ -120,3 +142,13 @@ Removes the photo from Cloudinary and from the database.
 
 **GET /gallery/check** (staff)
 Tests the Cloudinary keys. Use it first when uploads fail. It returns `{ ok: true }` or the exact reason from Cloudinary.
+
+## Staff accounts
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| PATCH | /staff/password | staff | `{ currentPassword, newPassword }` (8+ characters). Returns a new `{ token, staff }` |
+| GET | /staff | owner | all staff accounts |
+| POST | /staff | owner | `{ username }` creates a `staff` account, returns `{ staff, temporaryPassword }` |
+| DELETE | /staff/:id | owner | not for owner accounts |
+
+The temporary password is returned only once. Changing a PIN or password logs out that account's other sessions.

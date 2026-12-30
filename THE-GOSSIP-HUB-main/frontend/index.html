@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/style.css" />
   <script src="JS/api.js" defer></script>
   <script src="JS/script.js" defer></script>
+  <script src="JS/leaderboard.js" defer></script>
 </head>
 <body data-page="home">
 
@@ -313,6 +314,14 @@
               </div>
               <div class="gh-game__bottomline"><span>← → Arrow keys</span><span>Drag or move on the game area</span><span>30 seconds · Have fun!</span></div>
               <p class="gh-game__status" id="gh-game-status" role="status" aria-live="polite">Ready when you are.</p>
+              <div class="gh-save" id="gh-game-save" aria-live="polite" hidden></div>
+            </div>
+            <div class="gh-board" aria-labelledby="gh-board-title" role="region">
+              <div class="gh-board__head">
+                <h4 id="gh-board-title">Top bean catchers</h4>
+                <p class="gh-board__mine" id="gh-board-mine"></p>
+              </div>
+              <ol class="gh-board__list" id="gh-board-list"><li class="gh-board__empty">Loading the leaderboard…</li></ol>
             </div>
           </section>
         </div>
