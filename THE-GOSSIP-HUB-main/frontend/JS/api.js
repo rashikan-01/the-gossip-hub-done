@@ -5,7 +5,9 @@
   const isLocal = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname);
   const BASE_URL =
     window.GOSSIP_API_BASE ||
-    (isLocal ? "http://localhost:5000/api" : "https://gossip-hub-backend.onrender.com/api");
+    (location.protocol === "file:" || ["5500", "5501"].includes(location.port)
+      ? "http://localhost:5000/api"
+      : "https://gossip-hub-backend.onrender.com/api");
 
   const KEYS = {
     customer: { token: "gossip_token", profile: "gossip_customer" },
@@ -113,7 +115,7 @@
     ApiError,
     decodeToken: decode,
 
-    /* ── session ── */
+    /* â”€â”€ session â”€â”€ */
     getToken: () => validToken(C),
     setToken: (token) => (token ? write(KEYS.customer.token, token) : clearSession(C)),
     isCustomer: () => !!validToken(C),
@@ -126,12 +128,12 @@
 
     health: () => request("/health"),
 
-    /* ── menu (public) ── */
+    /* â”€â”€ menu (public) â”€â”€ */
     getMenu: (params) => request(`/menu${typeof params === "string" ? (params ? `?${params}` : "") : q(params)}`),
     getMenuItem: (id) => request(`/menu/${encodeURIComponent(id)}`),
     getCategories: () => request("/menu/categories"),
 
-    /* ── customer auth ── */
+    /* â”€â”€ customer auth â”€â”€ */
     async register(name, phone, pin) {
       const data = await request("/auth/register", { method: "POST", body: { name, phone, pin } });
       saveSession(C, data.token, data.customer);
@@ -148,6 +150,7 @@
       return c;
     },
 
+    /* â”€â”€ customer orders â”€â”€ */
     async changePin(currentPin, newPin) {
       const data = await request("/auth/pin", { method: "PATCH", body: { currentPin, newPin }, auth: C });
       saveSession(C, data.token, data.customer);
@@ -164,11 +167,14 @@
     replaceOrderItems: (id, items, note) =>
       request(`/orders/mine/${encodeURIComponent(id)}/items`, { method: "PUT", body: { items, note }, auth: C }),
 
-    /* ── customer extras ── */
+    /* â”€â”€ customer extras â”€â”€ */
     myLoyalty: () => request("/loyalty/me", { auth: C }),
     myFavourites: () => request("/customers/me/favourites", { auth: C }),
+    addFavourite: (id) => request(`/customers/me/favourites/${encodeURIComponent(id)}`, { method: "POST", auth: C }),
+    removeFavourite: (id) => request(`/customers/me/favourites/${encodeURIComponent(id)}`, { method: "DELETE", auth: C }),
     submitRating: (rating) => request("/ratings", { method: "POST", body: rating, auth: C }),
 
+    /* â”€â”€ staff â”€â”€ */
     /* ── coffee catch game ── */
     gameLeaderboard: () => request("/game/leaderboard"),
     myGameScore: () => request("/game/mine", { auth: C }),
