@@ -1,7 +1,7 @@
 
 (function () {
-  
-  
+
+
   const isLocal = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname);
   const BASE_URL =
     window.GOSSIP_API_BASE ||

@@ -120,6 +120,29 @@ Seed initial frontend content with `npm run seed-cafe` (uses `data/cafeData.js`;
 |---|---|---|
 | POST | /staff/login | `{ username, password }` returns `{ token, staff }` |
 
+
+## Gallery (photos stored on Cloudinary)
+
+**GET /gallery** (public)
+Optional: `?category=Interior&limit=50`. Newest first.
+Each photo has `imageUrl` (original), `optimizedUrl` (1200px wide, best format, use this on the website), `thumbUrl` (500px wide), `caption`, `category`.
+
+**POST /gallery** (staff)
+Body type: `multipart/form-data` (not JSON).
+- `images`: 1 to 10 files (JPG, PNG or WebP, max 5 MB each). The field name must be `images`.
+- `caption`: optional text, up to 100 characters (applies to every file in this upload)
+- `category`: optional text, up to 40 characters
+Returns the list of created photos.
+
+**PUT /gallery/:id** (staff)
+Body: `{ "caption": "New caption", "category": "Food" }`
+
+**DELETE /gallery/:id** (staff)
+Removes the photo from Cloudinary and from the database.
+
+**GET /gallery/check** (staff)
+Tests the Cloudinary keys. Use it first when uploads fail. It returns `{ ok: true }` or the exact reason from Cloudinary.
+
 ## Staff accounts
 | Method | Route | Who | Notes |
 |---|---|---|---|

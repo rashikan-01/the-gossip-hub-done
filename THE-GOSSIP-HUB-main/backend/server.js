@@ -50,6 +50,7 @@ app.use("/api/menu", require("./routes/menuRoutes"));
 app.use("/api/customers", require("./routes/customerRoutes"));
 app.use("/api/orders", require("./routes/orderRoutes"));
 app.use("/api/ratings", require("./routes/ratingRoutes"));
+app.use("/api/gallery", require("./routes/galleryRoutes"));
 app.use("/api/loyalty", require("./routes/loyaltyRoutes"));
 app.use("/api/contact", require("./routes/contactRoutes"));
 app.use("/api/cafe", require("./routes/cafeRoutes"));
