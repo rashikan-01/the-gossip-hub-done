@@ -2756,9 +2756,11 @@ const MAIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
+      // The slim footer never scrolls far enough up to trigger the normal reveal, so show its content here.
+      $$("[data-fadeup]", footer).forEach((el) => el.setAttribute("data-revealed", ""));
       const a = footer.animate([{ clipPath: "inset(6% 3% 0% 3% round 56px 56px 0px 0px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px 0px 0px 0px)" }], { duration: 1100, easing: EASE, fill: "forwards" });
       a.onfinish = () => { footer.style.clipPath = ""; a.cancel(); };
-    }, { rootMargin: "0px 0px -15% 0px" });
+    }, { rootMargin: "0px 0px -24px 0px" });
     io.observe(footer);
   }
 })();
