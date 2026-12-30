@@ -179,7 +179,7 @@ const menuSubs = []; // called whenever the live menu arrives, changes or fails 
 const plain = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 /* Stock photos for live dishes, by dish name (files in images/photos). An image link added in the admin
    panel always wins. Dishes without a fitting photo show their first letter: never put a photo with
-   meat on a veg dish. */
+   meat on a veg dish. Photographers are credited in photo-credits.html. */
 const MENU_PHOTOS = Object.fromEntries(Object.entries({
   "Ek Pyali Mohabbat Wali": "1561336526-2914f13ceb36",
   "Kulhad Wala Ishq": "1762708156343-26472227daeb",
@@ -228,7 +228,41 @@ const MENU_PHOTOS = Object.fromEntries(Object.entries({
   "Chicken Tikka Grilled Sandwich": "1785960072741-a049c641f795",
   "Sweet Corn Soup": "menu-corn-soup",
   "Veg Hot & Sour Soup": "menu-vegetable-soup",
-  "Veg Manchow Soup": "menu-vegetable-soup",
+  "Veg Manchow Soup": "menu-manchow-soup",
+  "Veg Burger": "menu-veg-burger-1",
+  "Double Veg Grilled Burger": "menu-veg-burger-1",
+  "Best Cheese Burger in Town (Veg)": "menu-veg-burger-2",
+  "Veg Grilled Burger": "menu-veg-burger-3",
+  "Veg Burger with Cheese": "menu-veg-burger-4",
+  "Chilli Baby Corn": "menu-chilli-baby-corn",
+  "Crispy Baby Corn": "menu-baby-corn",
+  "Classic Chilly Paneer": "menu-paneer-pan",
+  "Paneer Hot Garlic": "menu-paneer-pan",
+  "Fried Rice": "menu-veg-fried-rice",
+  "Paneer Mushroom Fried Rice": "menu-veg-fried-rice",
+  "Dragon Fire Paneer Fried Rice": "menu-veg-fried-rice-2",
+  "Egg Fried Rice": "menu-egg-fried-rice",
+  "Manchurian": "menu-manchurian",
+  "Blue Heaven": "menu-blue-drink",
+  "Choice of Juice": "menu-orange-juice",
+  "Lychee Desire": "menu-lychee",
+  "Pineapple Shake": "menu-pineapple",
+  "Masala Lemonade": "menu-lemonade",
+  "Chicken Hot & Sour Soup": "menu-chicken-soup",
+  "Chicken Peking Soup": "menu-chicken-soup-2",
+  "Chicken Manchow Soup": "menu-manchow-soup-2",
+  "Veg Cutlet": "menu-veg-cutlet",
+  "Fish Cutlet": "menu-fish-cutlet",
+  "Veg Sizzler": "menu-veg-sizzler",
+  "Non Veg Sizzler": "menu-sizzler",
+  "Crispy Assorted Veg in Schezwan Sauce": "menu-mushrooms",
+  "Plain Sweet Corn": "menu-corn-cup",
+  "Cheese Sweet Corn": "menu-corn-cup",
+  "Magic Masala Corn": "menu-corn-masala",
+  "Chilli & Oregano Corn": "menu-corn-masala",
+  "BBQ Sweet Corn": "menu-corn-peppers",
+  "Peri Peri Corn": "menu-corn-peppers",
+  "Corn Salt & Pepper": "menu-corn-peppers",
 }).map(([name, id]) => [plain(name), id]));
 const dishPhoto = (m) => m.image || MENU_PHOTOS[plain(m.name)] || "";
 function applyMenu(list) {
@@ -2012,59 +2046,15 @@ routeHooks.home = {
   },
 };
 
-/* ═══════════════ LIVING MENU BOOK ═══════════════
-   A dish = a photo printed flat on the page + a soft cut-out of the food that
-   lifts up out of it (all CSS: see "Living menu book" in style.css). */
-const FX = {
-  "tea-coffee": "steam", maggie: "steam", momos: "steam", pasta: "steam",
-  burgers: "stack", sandwiches: "stack", wraps: "stack",
-  pizza: "pizza", beverages: "bubbles", desserts: "sparkle", sides: "sparkle",
-};
-/** Page effect for a live category, by its name. */
-const fxFor = (id) => (/burger|sandwich|wrap/.test(id) ? "stack" : /pizza/.test(id) ? "pizza" : /shake|mocktail|beverage|juice/.test(id) ? "bubbles" : /momo|soup|chinese|pasta|maggi|tea|coffee/.test(id) ? "steam" : FX[id] || "sparkle");
-const FX_SVG = {
-  leaf: (c = "#6a9a3c") => `<svg viewBox="0 0 16 16"><path d="M2 14C2 6 7 2 14 2c0 7-4 12-12 12Z" fill="${c}"/><path d="M3 13 11 5" stroke="#38231F" stroke-opacity=".35" stroke-width="1"/></svg>`,
-  tomato: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#d9483b"/><circle cx="8" cy="8" r="4.2" fill="#f07a62"/><circle cx="6.5" cy="7" r="1" fill="#ffd9b0"/><circle cx="9.5" cy="9" r="1" fill="#ffd9b0"/></svg>`,
-  cheese: `<svg viewBox="0 0 16 16"><path d="M1 13 15 3v10Z" fill="#f2b53a"/><circle cx="11" cy="10" r="1.3" fill="#d9952a"/></svg>`,
-  seed: `<svg viewBox="0 0 16 16"><ellipse cx="8" cy="8" rx="3" ry="5.5" fill="#fbe9c4" stroke="#38231F" stroke-opacity=".3"/></svg>`,
-  pepperoni: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#a8322d"/><circle cx="5.5" cy="6" r="1.1" fill="#7a2020"/><circle cx="10" cy="9.5" r="1.1" fill="#7a2020"/></svg>`,
-  olive: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#38231F" stroke-width="3.2"/></svg>`,
-  spark: `<svg viewBox="0 0 16 16"><path d="M8 0c.6 4.6 2.8 6.9 8 8-5.2 1.1-7.4 3.4-8 8-.6-4.6-2.8-6.9-8-8 5.2-1.1 7.4-3.4 8-8Z" fill="currentColor"/></svg>`,
-  wisp: `<svg viewBox="0 0 12 32" fill="none"><path d="M6 31C1 25 11 20 6 14S2 5 6 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
-};
+/* ═══════════════ MENU BOOK ═══════════════ */
+/** A dish photo, printed flat on the page. */
+const dishHtml = (p) => `<span class="dish"><span class="dish-frame relative block overflow-hidden rounded-2xl bg-peach/60 h-[60px] w-[60px]">${photo(p.image, p.alt)}</span></span>`;
 
-function effectsHtml(kind) {
-  if (kind === "steam")
-    return `<span class="dish-fx" aria-hidden="true">${[22, 46, 70].map((x, i) => `<span class="fx-steam" style="--x:${x}%;--d:${i * 0.8}s">${FX_SVG.wisp}</span>`).join("")}</span>`;
-  if (kind === "bubbles")
-    return `<span class="dish-fx" aria-hidden="true">${[[18, 6, 0, -4], [44, 9, 0.6, 5], [68, 5, 1.1, -6], [82, 7, 1.6, 3]]
-      .map(([x, s, d, dx]) => `<span class="fx-bubble" style="--x:${x}%;--s:${s}px;--d:${d}s;--dx:${dx}px"></span>`).join("")}</span>`;
-  if (kind === "sparkle")
-    return `<span class="dish-fx" aria-hidden="true">${[[-12, 8, 11, 0], [92, -6, 9, 0.5], [96, 70, 12, 1], [-8, 78, 8, 1.4]]
-      .map(([x, y, s, d], i) => `<span class="fx-spark ${i % 2 ? "text-cherry" : "text-terra"}" style="--x:${x}%;--y:${y}%;--s:${s}px;--d:${d}s">${FX_SVG.spark}</span>`).join("")}</span>`;
-  const bits = kind === "stack"
-    ? [FX_SVG.leaf(), FX_SVG.tomato, FX_SVG.cheese, FX_SVG.seed, FX_SVG.leaf("#86b84f")]
-    : [FX_SVG.pepperoni, FX_SVG.leaf("#3f7d32"), FX_SVG.olive, FX_SVG.cheese, FX_SVG.pepperoni];
-  return `<span class="dish-fx" aria-hidden="true">${bits
-    .map((b, i) => `<span class="fx-bit" style="--x:${10 + i * 19}%;--d:${i * 0.32}s;--dx:${(i - 2) * 7}px;--rot:${(i % 2 ? 1 : -1) * (90 + i * 40)}deg">${b}</span>`)
-    .join("")}</span>`;
-}
-
-function dishHtml(p, index = 0) {
-  const kind = fxFor(p.category);
-  // Effects only appear on hover / when added, so the pages stay clean.
-  const ambient = false;
-  return `<span class="dish" style="--i:${index}"${ambient ? " data-ambient" : ""}>
-    <span class="dish-frame relative block overflow-hidden rounded-2xl bg-peach/60 h-[60px] w-[60px]">${photo(p.image, p.alt)}<span class="dish-glare" aria-hidden="true"></span></span>
-    ${!p.image ? "" : `<span class="dish-lift" aria-hidden="true"><span class="dish-float"><span class="dish-hover"><span class="dish-pop"><span class="dish-cut">${photo(p.image, "")}</span></span>${effectsHtml(kind)}</span></span></span>`}
-  </span>`;
-}
-
-function menuRowHtml(p, index = 0) {
+function menuRowHtml(p) {
   const sized = p.sizes && p.sizes.length > 1;
   return `<div class="menu-row group relative flex items-center gap-3 py-2">
     <button data-open="${p.id}" class="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="${escapeHtml(p.name)}, ${priceText(p)}. View details">
-      ${dishHtml(p, index)}
+      ${dishHtml(p)}
       <span class="min-w-0 flex-1">
         <span class="flex items-start gap-1.5">${dietDot(p, "mt-[3px]")}<span class="font-bold leading-snug text-espresso text-[0.95rem]">${escapeHtml(p.name)}</span></span>
         <span class="mt-0.5 block text-espresso/60 line-clamp-1 text-[0.8rem]">${escapeHtml(p.description)}</span>
@@ -2138,7 +2128,7 @@ function pageHtml(spec, number, catStart) {
       ${spec.first
         ? `<header class="mb-2 border-b-2 border-espresso pb-3"><h3 class="font-display text-[2.4rem] uppercase leading-none text-cherry">${escapeHtml(spec.cat.name)}</h3><p class="mt-1 font-serif text-base italic text-espresso/70">${escapeHtml(spec.cat.blurb)}</p></header>`
         : `<header class="mb-1 flex items-baseline justify-between border-b border-espresso/20 pb-2"><h3 class="font-display text-xl uppercase text-cherry">${escapeHtml(spec.cat.name)}</h3><span class="font-serif text-sm italic text-espresso/50">continued</span></header>`}
-      <div class="flex-1 divide-y divide-espresso/10">${spec.items.map((p, i) => menuRowHtml(p, i)).join("")}</div>
+      <div class="flex-1 divide-y divide-espresso/10">${spec.items.map((p, i) => menuRowHtml(p)).join("")}</div>
       <footer class="mt-2 text-center font-display text-xs text-espresso/40">${number + 1}</footer>
     </div>`;
   if (spec.kind === "note")
@@ -2423,15 +2413,10 @@ const flipbook = $("#flipbook") && (() => {
       addProduct(p, { from: row });
       add.classList.replace("bg-espresso", "bg-cherry");
       add.innerHTML = `<span class="add-pop grid place-items-center">${icon("check", "h-4 w-4", 3)}<span aria-hidden="true" class="add-ring"></span><span aria-hidden="true" class="add-plus">+1</span></span>`;
-      const dish = $(".dish", row);
-      dish.removeAttribute("data-hop");
-      void dish.offsetWidth;
-      dish.setAttribute("data-hop", "");
       clearTimeout(add._t);
       add._t = setTimeout(() => {
         add.classList.replace("bg-cherry", "bg-espresso");
         add.innerHTML = icon("plus", "add-plus-icon h-4 w-4");
-        dish.removeAttribute("data-hop");
       }, 1100);
       return;
     }
