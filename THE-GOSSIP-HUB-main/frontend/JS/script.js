@@ -647,6 +647,12 @@ const cartBar = (() => {
       build();
       store.subscribe(render);
       render();
+      // Slides away once the footer reaches it, so the footer needs no empty space underneath.
+      const footer = $("#site-footer");
+      if (footer && "IntersectionObserver" in window) {
+        document.body.classList.add("cart-bar-yields");
+        new IntersectionObserver(([e]) => el.classList.toggle("is-away", e.isIntersecting), { rootMargin: "0px 0px -72px 0px" }).observe(footer);
+      }
     },
   };
 })();
