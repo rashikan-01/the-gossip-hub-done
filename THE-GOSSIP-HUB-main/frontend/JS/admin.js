@@ -35,7 +35,9 @@ const NEXT = {
   preparing: { to: "served", label: "Mark served" },
   served: { to: "paid", label: "Mark paid" },
 };
-const badge = (s) => `<span class="status-badge status-${esc(s)}">${esc(STATUS[s] || s)}</span>`;
+/** Delivery orders share the "served" status, shown as "Delivered". */
+const statusLabel = (s, type) => (s === "served" && type === "delivery" ? "Delivered" : STATUS[s] || s);
+const badge = (s, type) => `<span class="status-badge status-${esc(s)}">${esc(statusLabel(s, type))}</span>`;
 
 function flash(msg, type = "ok") {
   const root = $("#toast-root");
@@ -76,7 +78,7 @@ document.addEventListener("click", (e) => {
 });
 
 /** A confirmation dialog that returns a Promise<boolean>. */
-function confirmDialog(title, message, okLabel = "Confirm", danger = false) {
+function confirmDialog(title, message, okLabel = "Confirm", danger = false, noLabel = "Keep it") {
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog");
     dlg.className = "gh-dialog";
@@ -85,7 +87,7 @@ function confirmDialog(title, message, okLabel = "Confirm", danger = false) {
         <h2 class="card-title">${esc(title)}</h2>
         <p class="muted">${message}</p>
         <div class="gh-dialog__actions">
-          <button value="no" class="btn btn-secondary">Keep it</button>
+          <button value="no" class="btn btn-secondary">${esc(noLabel)}</button>
           <button value="yes" class="btn ${danger ? "btn-danger" : "btn-primary"}">${esc(okLabel)}</button>
         </div>
       </form>`;
@@ -94,6 +96,31 @@ function confirmDialog(title, message, okLabel = "Confirm", danger = false) {
     dlg.showModal();
     $('button[value="no"]', dlg).focus();
   });
+}
+
+/** Shows a new account's temporary password. The server never returns it again. */
+function secretDialog(title, intro, secret) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "gh-dialog";
+  dlg.innerHTML = `
+    <form method="dialog" class="gh-dialog__form">
+      <h2 class="card-title">${esc(title)}</h2>
+      <p class="muted">${esc(intro)}</p>
+      <p class="adm-secret" data-secret>${esc(secret)}</p>
+      <p class="muted small">This is shown only once. If it gets lost, remove the account and add it again.</p>
+      <div class="gh-dialog__actions">
+        <button type="button" class="btn btn-secondary" data-copy>Copy</button>
+        <button class="btn btn-primary">Done</button>
+      </div>
+    </form>`;
+  document.body.appendChild(dlg);
+  $("[data-copy]", dlg).addEventListener("click", async (e) => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(secret); b.textContent = "Copied"; }
+    catch { getSelection().selectAllChildren($("[data-secret]", dlg)); b.textContent = "Press Ctrl+C"; }
+  });
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.showModal();
 }
 
 /* ═══════════════ STAFF LOGIN ═══════════════ */
@@ -157,6 +184,8 @@ $("[data-staff-name]").textContent = staff.username || "Staff";
 $("[data-staff-role]").textContent = staff.role === "owner" ? "Owner" : "Staff";
 $("[data-staff-initial]").textContent = (staff.username || "S")[0].toUpperCase();
 
+$("[data-account-label]").textContent = staff.role === "owner" ? "Staff accounts" : "My account";
+
 /* ── sidebar ── */
 const sidebar = $("#adm-sidebar");
 const scrim = $(".adm-scrim");
@@ -179,6 +208,10 @@ const VIEWS = {
   dashboard: { title: "Dashboard", render: dashboardView },
   orders: { title: "Orders", render: ordersView },
   menu: { title: "Menu management", render: menuView },
+  ratings: { title: "Customer ratings", render: ratingsView },
+  loyalty: { title: "Loyalty rewards", render: loyaltyView },
+  leaderboard: { title: "Game leaderboard", render: leaderboardView },
+  account: { title: staff.role === "owner" ? "Staff accounts" : "My account", render: accountView },
 };
 let current = null;
 let timer = 0;
@@ -220,8 +253,12 @@ function orderCard(o) {
   const c = o.customer || {};
   const next = NEXT[o.status];
   const n = o.items.reduce((s, i) => s + i.quantity, 0);
+  const phone = o.deliveryPhone || c.phone;
+  const counterLabel = o.orderType === "delivery" ? "Pay on delivery" : "Counter";
   const where = o.orderType === "dinein"
     ? `<span class="adm-type adm-type--dinein">Dine-in</span><strong>Table ${esc(o.tableNumber)}</strong>`
+    : o.orderType === "delivery"
+    ? `<span class="adm-type adm-type--delivery">Delivery</span><strong>${esc(o.hostelName)}</strong>`
     : `<span class="adm-type adm-type--preorder">Pickup</span><strong>${esc(fmtDateTime(o.pickupTime))}</strong>`;
   return `
     <article class="adm-order" data-order="${esc(o._id)}">
@@ -230,9 +267,9 @@ function orderCard(o) {
           <p class="adm-order__id">#${shortId(o._id)} <span class="muted">· ${esc(ago(o.createdAt))}</span></p>
           <p class="adm-order__where">${where}</p>
         </div>
-        ${badge(o.status)}
+        ${badge(o.status, o.orderType)}
       </header>
-      <p class="adm-order__cust">${esc(c.name || "Customer")}${c.phone ? ` · <a href="tel:+91${esc(c.phone)}">${esc(c.phone)}</a>` : ""}</p>
+      <p class="adm-order__cust">${esc(c.name || "Customer")}${phone ? ` · <a href="tel:+91${esc(phone)}">${esc(phone)}</a>` : ""}</p>
       <ul class="adm-order__items">
         ${o.items.map((i) => `
           <li>
@@ -242,18 +279,18 @@ function orderCard(o) {
           </li>`).join("")}
       </ul>
       ${o.note ? `<p class="order-note"><strong>Note:</strong> ${esc(o.note)}</p>` : ""}
-      <div class="adm-order__total"><span class="muted">${n} item${n === 1 ? "" : "s"} · ${o.paymentMethod === "upi" ? "UPI" : "Counter"}</span><strong>${rupee(o.total)}</strong></div>
+      <div class="adm-order__total"><span class="muted">${n} item${n === 1 ? "" : "s"} · ${o.paymentMethod === "upi" ? "UPI" : counterLabel}</span><strong>${rupee(o.total)}</strong></div>
       ${next || ["placed", "preparing"].includes(o.status) ? `
         <div class="adm-order__actions">
           ${o.status === "served" ? `
             <label class="adm-pay"><span class="sr-only">Payment method</span>
               <select data-pay>
-                <option value="counter" ${o.paymentMethod === "counter" ? "selected" : ""}>Cash / card at counter</option>
+                <option value="counter" ${o.paymentMethod === "counter" ? "selected" : ""}>${o.orderType === "delivery" ? "Paid on delivery" : "Cash / card at counter"}</option>
                 <option value="upi" ${o.paymentMethod === "upi" ? "selected" : ""}>UPI</option>
               </select>
             </label>` : ""}
           ${["placed", "preparing"].includes(o.status) ? `<button type="button" class="btn btn-secondary btn-sm" data-status="cancelled">Cancel</button>` : ""}
-          ${next ? `<button type="button" class="btn btn-primary btn-sm" data-status="${next.to}">${next.label} →</button>` : ""}
+          ${next ? `<button type="button" class="btn btn-primary btn-sm" data-status="${next.to}">${next.to === "served" && o.orderType === "delivery" ? "Mark delivered" : next.label} →</button>` : ""}
         </div>` : ""}
     </article>`;
 }
@@ -274,7 +311,7 @@ async function onOrderAction(e, after) {
   setBusy(b, true, "Updating…");
   try {
     const { order, loyalty } = await API.updateOrderStatus(id, status, status === "paid" && paySel ? paySel.value : undefined);
-    let msg = `Order #${shortId(order._id)} → ${STATUS[order.status]}`;
+    let msg = `Order #${shortId(order._id)} → ${statusLabel(order.status, order.orderType)}`;
     if (loyalty) msg += loyalty.stampAdded ? ` · loyalty stamp added${loyalty.rewardEarned ? " — reward earned!" : ` (${loyalty.stamps}/${loyalty.slots})`}` : loyalty.reason ? ` · no stamp: ${loyalty.reason}` : "";
     flash(msg);
   } catch (err) {
@@ -381,6 +418,7 @@ function ordersView() {
               <option value="">All types</option>
               <option value="dinein" ${f.type === "dinein" ? "selected" : ""}>Dine-in</option>
               <option value="preorder" ${f.type === "preorder" ? "selected" : ""}>Pre-order / pickup</option>
+              <option value="delivery" ${f.type === "delivery" ? "selected" : ""}>Hostel delivery</option>
             </select>
           </label>
           <label class="adm-date"><span class="sr-only">Date placed</span><input type="date" value="${esc(f.date)}" max="${todayStr()}" data-date /></label>
@@ -667,7 +705,293 @@ function menuView() {
   load();
 }
 
+/* ═══════════════ D. CUSTOMER RATINGS ═══════════════ */
+function ratingsView() {
+  const LIMIT = 20;
+  let page = 1;
+  let seq = 0;
+  const ASPECTS = [["foodRating", "Food"], ["musicRating", "Music"], ["interiorRating", "Interior"]];
+  const stars = (n) => `<span class="adm-stars" role="img" aria-label="${n} out of 5">${"★".repeat(n)}<span class="adm-stars__off">${"★".repeat(5 - n)}</span></span>`;
+
+  function card(r) {
+    return `
+      <article class="adm-order">
+        <header class="adm-order__head">
+          <div>
+            <p class="adm-order__id">${esc((r.customer && r.customer.name) || "Customer")}</p>
+            <p class="muted small">Order #${shortId(r.order)} · ${esc(fmtDateTime(r.createdAt))}</p>
+          </div>
+        </header>
+        <dl class="adm-scores">${ASPECTS.map(([k, label]) => `<div><dt>${label}</dt><dd>${stars(r[k])}</dd></div>`).join("")}</dl>
+        ${r.itemRatings.length ? `<dl class="adm-scores adm-scores--items">${r.itemRatings.map((i) => `<div><dt>${esc(i.menuItem ? i.menuItem.name : "Removed dish")}</dt><dd>${stars(i.rating)}</dd></div>`).join("")}</dl>` : ""}
+        ${r.comment ? `<p class="order-note">“${esc(r.comment)}”</p>` : ""}
+      </article>`;
+  }
+
+  async function load() {
+    const my = ++seq;
+    try {
+      const list = await API.staffRatings({ page, limit: LIMIT });
+      if (current !== "ratings" || my !== seq) return;
+      const avg = (k) => (list.reduce((s, r) => s + r[k], 0) / list.length).toFixed(1);
+      // The API returns no total, so a full page means there may be another one.
+      const pager = page > 1 || list.length === LIMIT ? `
+        <nav class="adm-pager" aria-label="Rating pages">
+          <button type="button" class="btn btn-secondary btn-sm" data-page="-1" ${page === 1 ? "disabled" : ""}>← Newer</button>
+          <span class="muted small">Page ${page}</span>
+          <button type="button" class="btn btn-secondary btn-sm" data-page="1" ${list.length < LIMIT ? "disabled" : ""}>Older →</button>
+        </nav>` : "";
+      view.innerHTML = list.length ? `
+        <div class="adm-stats adm-stats--ratings">
+          ${ASPECTS.map(([k, label]) => `<div class="adm-stat"><p class="adm-stat__label">${label}</p><p class="adm-stat__value">${avg(k)}<span class="adm-stat__of"> / 5</span></p></div>`).join("")}
+        </div>
+        <p class="muted small adm-stats-note">Average of the ${list.length} rating${list.length === 1 ? "" : "s"} on this page, newest first</p>
+        <div class="adm-orders-grid">${list.map(card).join("")}</div>${pager}`
+        : stateBox(page > 1 ? "No older ratings." : "No customer ratings yet.") + pager;
+    } catch (err) {
+      if (err.status === 401 || current !== "ratings" || my !== seq) return;
+      view.innerHTML = stateBox(`Couldn't load ratings. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  view.onclick = (e) => {
+    if (e.target.closest("[data-retry]")) return load();
+    const p = e.target.closest("[data-page]");
+    if (!p) return;
+    page = Math.max(1, page + Number(p.dataset.page));
+    $$("[data-page]", view).forEach((b) => (b.disabled = true));
+    load().then(() => window.scrollTo({ top: 0 }));
+  };
+  view.onchange = view.oninput = null;
+  VIEWS.ratings.refresh = load;
+  load();
+}
+
+/* ═══════════════ LOYALTY REWARDS (look up a customer, redeem at the counter) ═══════════════ */
+function loyaltyView() {
+  let phone = "";
+  let seq = 0; // only the newest request may draw the result
+  view.innerHTML = `
+    <section class="adm-panel adm-narrow">
+      <h2 class="card-title">Find a customer</h2>
+      <p class="muted small">Enter the mobile number they use to log in.</p>
+      <form class="adm-inline" data-loyalty novalidate>
+        <div class="field"><label for="ly-phone">Mobile number</label><input id="ly-phone" name="phone" type="tel" inputmode="tel" maxlength="16" autocomplete="off" placeholder="10 digit number" /></div>
+        <button type="submit" class="btn btn-primary">Find</button>
+      </form>
+    </section>
+    <div data-result></div>`;
+  const result = $("[data-result]", view);
+  const input = $("#ly-phone", view);
+
+  function show(c) {
+    const n = c.rewardsAvailable;
+    result.innerHTML = `
+      <section class="adm-panel adm-narrow">
+        <h2 class="card-title">${esc(c.name)}</h2>
+        <p class="muted small">${esc(c.phone)}</p>
+        <dl class="adm-scores">
+          <div><dt>Stamps</dt><dd>${c.stamps} of ${c.slots}</dd></div>
+          <div><dt>Rewards available</dt><dd>${n}</dd></div>
+        </dl>
+        ${n > 0
+          ? '<button type="button" class="btn btn-primary" data-redeem>Redeem 1 reward</button>'
+          : `<p class="muted">No reward yet. ${c.slots - c.stamps} more stamp${c.slots - c.stamps === 1 ? "" : "s"} to go.</p>`}
+      </section>`;
+  }
+
+  async function load() {
+    if (!phone) return;
+    const my = ++seq;
+    const stale = () => current !== "loyalty" || my !== seq;
+    result.innerHTML = stateBox("Loading…", { spinner: true });
+    try {
+      const c = await API.customerLoyalty(phone);
+      if (!stale()) show(c);
+    } catch (err) {
+      if (err.status === 401 || stale()) return;
+      result.innerHTML = err.status === 404
+        ? stateBox("No customer has an account with this number.")
+        : stateBox(`Couldn't load this customer. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  view.onsubmit = (e) => {
+    e.preventDefault();
+    const digits = input.value.replace(/\D/g, "").replace(/^(?:91|0)(?=\d{10}$)/, "");
+    if (!/^[6-9]\d{9}$/.test(digits)) { flash("Enter a valid 10 digit mobile number", "error"); return input.focus(); }
+    phone = digits;
+    load();
+  };
+  view.onclick = async (e) => {
+    if (e.target.closest("[data-retry]")) return load();
+    const btn = e.target.closest("[data-redeem]");
+    if (!btn) return;
+    const target = phone;
+    const name = $(".card-title", result).textContent;
+    const ok = await confirmDialog("Redeem 1 reward?", `Give ${esc(name)} their reward now. This can't be undone.`, "Redeem reward", false, "Not now");
+    if (!ok || !btn.isConnected) return;
+    setBusy(btn, true, "Redeeming…");
+    try {
+      const c = await API.redeemReward(target);
+      flash(`Reward redeemed for ${c.name}`);
+    } catch (err) { flash(err.message, "error"); }
+    // Reload either way, so the count shown is always what the server has.
+    if (current === "loyalty" && phone === target) load();
+  };
+  view.onchange = view.oninput = null;
+  VIEWS.loyalty.refresh = load;
+  input.focus();
+}
+
+/* ═══════════════ E. GAME LEADERBOARD (moderation) ═══════════════ */
+function leaderboardView() {
+  let rows = [];
+  let seq = 0;
+  async function load() {
+    const my = ++seq;
+    try {
+      const list = await API.gameScores({ limit: 50 });
+      if (current !== "leaderboard" || my !== seq) return;
+      rows = list;
+      view.innerHTML = rows.length ? `
+        <p class="muted small adm-count">Top ${rows.length} score${rows.length === 1 ? "" : "s"}. The website shows the first 10, without names or numbers.</p>
+        <ul class="adm-list">${rows.map((r, i) => `
+          <li class="adm-list__row" data-id="${esc(r.id)}">
+            <span class="adm-list__main"><strong>${i + 1}. ${esc(r.nickname)}</strong><span class="muted small">${r.bestScore} bean${r.bestScore === 1 ? "" : "s"} · ${r.customer ? `${esc(r.customer.name)}, ${esc(r.customer.phone)}` : "Deleted customer"}</span></span>
+            <span class="adm-list__actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-nick>Reset nickname</button>
+              <button type="button" class="btn btn-ghost-danger btn-sm" data-remove>Remove score</button>
+            </span>
+          </li>`).join("")}</ul>` : stateBox("No game scores yet.");
+    } catch (err) {
+      if (err.status === 401 || current !== "leaderboard" || my !== seq) return;
+      view.innerHTML = stateBox(`Couldn't load the scores. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+  view.onclick = async (e) => {
+    if (e.target.closest("[data-retry]")) return load();
+    const li = e.target.closest("[data-id]");
+    const nick = e.target.closest("[data-nick]");
+    const remove = e.target.closest("[data-remove]");
+    if (!li || !(nick || remove)) return;
+    const r = rows.find((x) => x.id === li.dataset.id);
+    const ok = nick
+      ? await confirmDialog("Reset this nickname?", `“${esc(r.nickname)}” will become “Bean Catcher”. The score stays.`, "Reset nickname")
+      : await confirmDialog("Remove this score?", `“${esc(r.nickname)}” with ${r.bestScore} beans will be removed. This can't be undone.`, "Remove score", true);
+    if (!ok) return;
+    try {
+      if (nick) await API.resetNickname(r.id); else await API.deleteGameScore(r.id);
+      flash(nick ? "Nickname reset" : "Score removed");
+    } catch (err) { flash(err.message, "error"); }
+    if (current === "leaderboard") load();
+  };
+  view.onchange = view.oninput = view.onsubmit = null;
+  VIEWS.leaderboard.refresh = load;
+  load();
+}
+
+/* ═══════════════ F. STAFF ACCOUNTS / MY ACCOUNT ═══════════════ */
+function accountView() {
+  const isOwner = staff.role === "owner";
+  let list = [];
+  const temporary = () => (API.staff() || {}).passwordIsTemporary;
+  view.innerHTML = `
+    ${isOwner ? `
+    <section class="adm-panel adm-narrow">
+      <h2 class="card-title">Staff</h2>
+      <p class="muted small">Staff can manage orders, the menu, ratings, loyalty rewards and the leaderboard. Only owners can manage staff.</p>
+      <div data-staff-list>${stateBox("Loading…", { spinner: true })}</div>
+      <form class="adm-inline" data-add-staff novalidate>
+        <div class="field"><label for="ns-user">New staff username</label><input id="ns-user" name="username" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. riya" /></div>
+        <button type="submit" class="btn btn-primary">Add staff</button>
+      </form>
+    </section>` : ""}
+    <section class="adm-panel adm-narrow">
+      <h2 class="card-title">Change my password</h2>
+      <p class="form-notice" data-temp ${temporary() ? "" : "hidden"}>You're using a temporary password. Please choose your own.</p>
+      <form class="adm-pass" data-pass novalidate>
+        <input type="text" name="username" autocomplete="username" value="${esc(staff.username)}" hidden />
+        <div class="field"><label for="pw-cur">Current password</label><input id="pw-cur" name="cur" type="password" autocomplete="current-password" /></div>
+        <div class="field"><label for="pw-new">New password</label><input id="pw-new" name="pw" type="password" autocomplete="new-password" placeholder="At least 8 characters" /></div>
+        <div class="field"><label for="pw-new2">New password again</label><input id="pw-new2" name="pw2" type="password" autocomplete="new-password" /></div>
+        <p class="form-alert" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Change password</button>
+      </form>
+    </section>`;
+
+  async function load() {
+    if (!isOwner) return;
+    try {
+      const l = await API.listStaff();
+      const el = $("[data-staff-list]", view);
+      if (!el) return;
+      list = l;
+      el.innerHTML = `<ul class="adm-list">${list.map((s) => `
+        <li class="adm-list__row" data-id="${esc(s.id)}">
+          <span class="adm-list__main"><strong>${esc(s.username)}</strong><span class="muted small">${s.role === "owner" ? "Owner" : "Staff"}${s.passwordIsTemporary ? " · temporary password not changed yet" : ""}</span></span>
+          ${s.role === "staff" ? `<span class="adm-list__actions"><button type="button" class="btn btn-ghost-danger btn-sm" data-remove>Remove</button></span>` : ""}
+        </li>`).join("")}</ul>`;
+    } catch (err) {
+      const el = $("[data-staff-list]", view);
+      if (err.status !== 401 && el) el.innerHTML = stateBox(`Couldn't load staff. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  view.onclick = async (e) => {
+    if (e.target.closest("[data-retry]")) return load();
+    const li = e.target.closest("[data-id]");
+    if (!li || !e.target.closest("[data-remove]")) return;
+    const s = list.find((x) => x.id === li.dataset.id);
+    const ok = await confirmDialog("Remove this account?", `${esc(s.username)} will lose access straight away.`, "Remove", true);
+    if (!ok) return;
+    try {
+      await API.deleteStaff(s.id);
+      flash(`${s.username} removed`);
+    } catch (err) { flash(err.message, "error"); }
+    load();
+  };
+
+  view.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const btn = $('button[type="submit"]', f);
+    if (f.matches("[data-add-staff]")) {
+      const username = f.username.value.trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,30}$/.test(username)) { flash("Username must be 3 to 30 letters, numbers, dots, dashes or underscores", "error"); return f.username.focus(); }
+      setBusy(btn, true, "Adding…");
+      try {
+        const r = await API.createStaff(username);
+        f.reset();
+        secretDialog(`${r.staff.username} added`, "Give them this username and temporary password. They log in on the same page as you.", r.temporaryPassword);
+        load();
+      } catch (err) { flash(err.message, "error"); }
+      return setBusy(btn, false);
+    }
+    const alertEl = $(".form-alert", f);
+    const fail = (name, msg) => { alertEl.hidden = false; alertEl.textContent = msg; f[name].focus(); };
+    if (!f.cur.value) return fail("cur", "Enter your current password.");
+    if (f.pw.value.length < 8) return fail("pw", "The new password must be at least 8 characters.");
+    if (f.pw.value !== f.pw2.value) return fail("pw2", "The new passwords don't match.");
+    alertEl.hidden = true;
+    setBusy(btn, true, "Saving…");
+    try {
+      await API.changeStaffPassword(f.cur.value, f.pw.value);
+      f.reset();
+      const note = $("[data-temp]", view);
+      if (note) note.hidden = true;
+      flash("Password changed. Your other sessions were logged out.");
+      load();
+    } catch (err) { fail("cur", err.message); }
+    setBusy(btn, false);
+  };
+  view.onchange = view.oninput = null;
+  VIEWS.account.refresh = load;
+  load();
+}
+
 route();
+if (staff.passwordIsTemporary) flash("You're using a temporary password. Please change it in the account page.");
 updateActiveBadge();
 setInterval(() => document.visibilityState === "visible" && updateActiveBadge(), 60000);
 })();

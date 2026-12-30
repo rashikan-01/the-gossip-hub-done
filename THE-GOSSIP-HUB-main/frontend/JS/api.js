@@ -1,6 +1,8 @@
 
 (function () {
-  
+
+
+  const isLocal = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname);
   const BASE_URL =
     window.GOSSIP_API_BASE ||
     (location.protocol === "file:" || ["5500", "5501"].includes(location.port)
@@ -67,7 +69,8 @@
    */
   async function request(path, { method = "GET", body, auth } = {}) {
     const headers = {};
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
     if (auth) {
       const token = validToken(auth);
       if (!token) {
@@ -82,7 +85,7 @@
       res = await fetch(`${BASE_URL}${path}`, {
         method,
         headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: body === undefined || isForm ? body : JSON.stringify(body),
       });
     } catch {
       throw new ApiError("Can't reach the server. Check your connection and try again.", 0);
@@ -148,6 +151,13 @@
     },
 
     /* â”€â”€ customer orders â”€â”€ */
+    async changePin(currentPin, newPin) {
+      const data = await request("/auth/pin", { method: "PATCH", body: { currentPin, newPin }, auth: C });
+      saveSession(C, data.token, data.customer);
+      return data;
+    },
+
+    /* ── customer orders ── */
     placeOrder: (order) => request("/orders", { method: "POST", body: order, auth: C }),
     myOrders: () => request("/orders/mine", { auth: C }),
     myOrder: (id) => request(`/orders/mine/${encodeURIComponent(id)}`, { auth: C }),
@@ -165,12 +175,35 @@
     submitRating: (rating) => request("/ratings", { method: "POST", body: rating, auth: C }),
 
     /* â”€â”€ staff â”€â”€ */
+    /* ── coffee catch game ── */
+    gameLeaderboard: () => request("/game/leaderboard"),
+    myGameScore: () => request("/game/mine", { auth: C }),
+    submitGameScore: (nickname, score) => request("/game/score", { method: "POST", body: { nickname, score }, auth: C }),
+
+    /* ── staff ── */
     async staffLogin(username, password) {
       const data = await request("/staff/login", { method: "POST", body: { username, password } });
       saveSession(S, data.token, data.staff);
       return data;
     },
+    async changeStaffPassword(currentPassword, newPassword) {
+      const data = await request("/staff/password", { method: "PATCH", body: { currentPassword, newPassword }, auth: S });
+      saveSession(S, data.token, data.staff);
+      return data;
+    },
+    gameScores: (params) => request(`/game/scores${q(params)}`, { auth: S }),
+    resetNickname: (id) => request(`/game/scores/${encodeURIComponent(id)}/reset-nickname`, { method: "PATCH", auth: S }),
+    deleteGameScore: (id) => request(`/game/scores/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),
+
+    /* ── owner ── */
+    listStaff: () => request("/staff", { auth: S }),
+    createStaff: (username) => request("/staff", { method: "POST", body: { username }, auth: S }),
+    deleteStaff: (id) => request(`/staff/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),
+
     staffOrders: (params) => request(`/orders${q(params)}`, { auth: S }),
+    customerLoyalty: (phone) => request(`/loyalty/customer/${encodeURIComponent(phone)}`, { auth: S }),
+    redeemReward: (phone) => request("/loyalty/redeem", { method: "POST", body: { phone }, auth: S }),
+    staffRatings: (params) => request(`/ratings${q(params)}`, { auth: S }),
     updateOrderStatus: (id, status, paymentMethod) =>
       request(`/orders/${encodeURIComponent(id)}/status`, {
         method: "PATCH",

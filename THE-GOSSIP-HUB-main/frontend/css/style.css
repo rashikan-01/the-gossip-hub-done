@@ -6972,6 +6972,7 @@ body.has-cart-bar .combo-sticky { bottom: calc(var(--cart-bar-space) + env(safe-
 .adm-type { padding: 0.12rem 0.5rem; border-radius: 6px; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
 .adm-type--dinein { background: var(--color-sage); }
 .adm-type--preorder { background: #f6dce2; color: var(--color-cherry); }
+.adm-type--delivery { background: #dce7f8; color: #274f91; }
 .adm-order__cust { font-size: 0.875rem; color: rgba(56, 35, 31, 0.7); }
 .adm-order__cust a { font-weight: 700; color: var(--color-cherry); }
 .adm-order__items { display: grid; gap: 0.45rem; margin: 0; padding: 0.7rem 0; list-style: none; border-block: 1px dashed rgba(56, 35, 31, 0.15); }
@@ -7032,6 +7033,68 @@ body.has-cart-bar .combo-sticky { bottom: calc(var(--cart-bar-space) + env(safe-
 .adm-add-variant { justify-self: start; }
 .adm-check { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; cursor: pointer; }
 .adm-check input { width: 1.2rem; height: 1.2rem; accent-color: var(--color-cherry); }
+
+/* staff: accounts, moderation */
+.adm-narrow { max-width: 46rem; padding: 1.4rem; border-radius: 22px; background: #fff; }
+.adm-narrow + .adm-narrow { margin-top: 1.25rem; }
+.adm-narrow > .card-title { margin-bottom: 0.4rem; }
+.adm-narrow .form-alert { margin-top: 1rem; }
+[data-result] > * { margin-top: 1.25rem; }
+[data-result] .adm-scores { margin-block: 1rem 1.25rem; }
+.adm-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-block: 1.25rem 1rem; }
+.adm-inline .field { flex: 1 1 14rem; }
+.adm-pass { max-width: 26rem; margin-top: 1rem; }
+.adm-pass .btn { margin-top: 1rem; }
+.adm-list { display: grid; gap: 0.6rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.adm-list__row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px rgba(56, 35, 31, 0.12); }
+.adm-list__main { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.adm-list__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.adm-secret { padding: 0.9rem; border-radius: 14px; background: var(--color-cream); font-family: ui-monospace, Consolas, monospace; font-size: 1.5rem; font-weight: 700; text-align: center; letter-spacing: 0.06em; user-select: all; }
+
+/* coffee catch: save score + leaderboard */
+.gh-save { margin-top: 0.9rem; padding: 1rem; border-radius: 1rem; background: #fff8ed; font-size: 0.9rem; }
+.gh-save[hidden] { display: none; }
+.gh-save__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.6rem; }
+.gh-save__row .gh-field { flex: 1 1 11rem; min-width: 0; margin: 0; }
+.gh-save__row .gh-game__button { margin: 0; }
+.gh-save__msg { font-weight: 700; }
+.gh-save__msg.is-error { color: #942d43; }
+.gh-save__msg + * { margin-top: 0.6rem; }
+.gh-save__hint { margin-top: 0.5rem; font-size: 0.75rem; color: #71523e; }
+.gh-board { grid-column: 1 / -1; min-width: 0; padding-top: clamp(1.25rem, 3vw, 2rem); border-top: 1px dashed #38231f30; }
+.gh-board__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.4rem 1rem; margin-bottom: 1rem; }
+.gh-board__head h4 { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; }
+.gh-board__mine { font-size: 0.9rem; }
+.gh-board__link { font-weight: 700; color: #942d43; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.gh-board__list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 801px) { .gh-board__list { grid-template-rows: repeat(5, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 1rem; } }
+.gh-board__row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; border-radius: 0.9rem; background: #f7ead7; }
+.gh-board__row.is-me { background: #f2d6dc; box-shadow: inset 0 0 0 1.5px #942d43; }
+.gh-board__rank { font-weight: 800; color: #942d43; font-variant-numeric: tabular-nums; }
+.gh-board__name { overflow-wrap: anywhere; font-weight: 700; }
+.gh-board__you { margin-left: 0.3rem; padding: 0.1rem 0.45rem; border-radius: 6px; background: #942d43; color: #fff0da; font-size: 0.68rem; }
+.gh-board__score { font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.gh-board__empty { font-size: 0.9rem; color: #71523e; }
+
+/* customer: edit a placed order */
+.ed-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
+.ed-note { margin-top: 0.5rem; }
+.ed-total { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; }
+.ed-total .price { font-size: 1.25rem; }
+
+/* staff: customer ratings */
+@media (min-width: 640px) { .adm-stats--ratings { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 639px) { .adm-stats--ratings { grid-template-columns: 1fr; } }
+.adm-stat__of { font-size: 1rem; opacity: 0.55; }
+.adm-scores { display: grid; gap: 0.35rem; margin: 0; font-size: 0.9rem; }
+.adm-scores > div { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+.adm-scores dt { font-weight: 700; }
+.adm-scores dd { margin: 0; flex-shrink: 0; }
+.adm-scores--items { padding-top: 0.7rem; border-top: 1px dashed rgba(56, 35, 31, 0.15); }
+.adm-scores--items dt { font-weight: 500; }
+.adm-stars { color: #b87a0c; letter-spacing: 0.08em; }
+.adm-stars__off { color: rgba(56, 35, 31, 0.2); }
+.adm-pager { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1.5rem; }
 
 /* Menu book: the one-line description clamp. In the compiled utilities `.block` comes after
    `.line-clamp-1` and reset display, so long descriptions wrapped onto 2–3 lines on phones. */
