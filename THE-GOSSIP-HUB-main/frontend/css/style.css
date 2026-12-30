@@ -7163,45 +7163,60 @@ body.has-cart-bar .combo-sticky { bottom: calc(var(--cart-bar-space) + env(safe-
 .adm-cafe .field, .adm-cafe .field-row, .adm-cafe .btn { margin-top: 1rem; }
 .adm-cafe .field-row .field { margin-top: 0; }
 
-/* footer: shorter. Wider details column so the address needs fewer lines, smaller wordmark. */
-#site-footer { padding-top: 0.875rem; padding-bottom: 0.5rem; }
-#site-footer .wrap > .grid { row-gap: 0.75rem; }
-#site-footer .footer-bottom { margin-top: 0.5rem; padding-top: 0.4rem; }
-#footer-details { margin-top: 0.25rem; font-size: 0.875rem; }
-@media (min-width: 768px) {
-  #site-footer .wrap > .grid { grid-template-columns: 2fr 3fr; }
-  #site-footer .wrap > .grid > [data-fadeup] p.font-display { font-size: clamp(2rem, 3.8vw, 3.25rem); }
-  #footer-details { grid-template-columns: 1.25fr 1fr; }
-}
-/* phones: the address gets a full row, so do long Instagram names */
-@media (min-width: 360px) and (max-width: 639px) {
-  #footer-details li:first-child, #footer-details li:last-child { grid-column: 1 / -1; }
-  #site-footer .wrap > .grid > [data-fadeup] p.font-display { font-size: clamp(2.25rem, 11vw, 3.5rem); }
-}
-/* slim version: no ornaments or heading, and one single row on laptops */
-#site-footer { padding-top: 1.25rem; padding-bottom: 0.75rem; }
-#site-footer .wrap > .grid { row-gap: 0.75rem; }
-#site-footer .wrap > .grid > [data-fadeup] p.font-display { margin-top: 0; }
+/* footer: medium size. Logo and details side by side; one row of details on laptops, 2 x 2 on tablets.
+   The heading and the small ornaments are left out so the logo and details have room to be readable. */
+#site-footer { padding-top: 1.75rem; padding-bottom: 1rem; }
+#site-footer .wrap > .grid { row-gap: 1.125rem; }
+#site-footer .wrap > .grid > [data-fadeup] p.font-display { margin-top: 0.25rem; font-size: 2.5rem; }
+#site-footer .wrap > .grid > [data-fadeup]:first-child .font-serif { font-size: 1.25rem; line-height: 1; }
 #site-footer .wrap > .grid > [data-fadeup] p.font-display + div,
 #site-footer .wrap > .grid > div:last-child > p,
 #site-footer > [aria-hidden="true"] svg { display: none; }
-#site-footer .wrap > .grid > [data-fadeup] .font-serif { font-size: 1rem; line-height: 1; }
-#footer-details { margin-top: 0; }
-#site-footer .footer-bottom { margin-top: 0.375rem; padding-top: 0.25rem; font-size: 0.75rem; }
-@media (max-width: 639px) {
-  #site-footer .wrap > .grid > [data-fadeup] p.font-display { font-size: 2rem; }
-  #site-footer .footer-bottom { flex-direction: row; justify-content: space-between; text-align: left; font-size: 0.625rem; flex-wrap: wrap; row-gap: 0; }
-  #site-footer .footer-bottom p { white-space: nowrap; flex: none; }
+#footer-details { margin-top: 0; row-gap: 0.75rem; font-size: 0.9375rem; }
+#footer-details .group { gap: 0.75rem; }
+#footer-details .group > span:first-child { width: 2.5rem; height: 2.5rem; }
+#footer-details .group > span:first-child svg { width: 1.125rem; height: 1.125rem; }
+#footer-details .group > span:last-child > span:last-child { margin-top: 0.125rem; text-wrap: balance; }
+#site-footer .footer-bottom { margin-top: 1.25rem; padding-top: 0.75rem; row-gap: 0.25rem; font-size: 0.8125rem; }
+/* phones: the address and Instagram name get a full row each */
+@media (min-width: 360px) and (max-width: 639px) {
+  #footer-details li:first-child, #footer-details li:last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 768px) {
+  #site-footer .wrap > .grid { grid-template-columns: 2fr 3fr; }
+  #site-footer .wrap > .grid > [data-fadeup] p.font-display { font-size: clamp(2.25rem, 3.6vw, 2.75rem); }
+  #footer-details { grid-template-columns: 1.25fr 1fr; }
 }
 @media (min-width: 1200px) {
+  #site-footer { padding-top: 2.25rem; }
   #site-footer .wrap > .grid { grid-template-columns: auto 1fr; column-gap: 1.5rem; }
-  #site-footer .wrap > .grid > div:last-child { padding-left: 1.25rem; }
-  #site-footer .wrap > .grid > [data-fadeup] p.font-display { margin-top: 0.25rem; font-size: 2.375rem; flex-wrap: nowrap; }
-  #site-footer .wrap > .grid > [data-fadeup]:first-child .font-serif { font-size: 1.25rem; }
-  #footer-details { grid-template-columns: repeat(4, auto); justify-content: space-between; column-gap: 0; font-size: 0.8125rem; }
-  #site-footer { padding-top: 2rem; padding-bottom: 0.875rem; }
-  #site-footer .footer-bottom { margin-top: 1.5rem; padding-top: 0.75rem; font-size: 0.875rem; }
+  #site-footer .wrap > .grid > div:last-child { padding-left: 1.5rem; }
+  #site-footer .wrap > .grid > [data-fadeup] p.font-display { flex-wrap: nowrap; }
+  #footer-details { grid-template-columns: repeat(4, auto); justify-content: space-between; column-gap: 0.5rem; }
+  #footer-details .group { padding-inline: 0; }
+  #footer-details li:first-child { max-width: 17rem; }
+  #site-footer .footer-bottom { margin-top: 1.75rem; padding-top: 0.875rem; font-size: 0.875rem; }
 }
-@media (min-width: 1400px) {
-  #footer-details { font-size: 0.875rem; }
+/* tablets: give the details the width, so the phone number and Instagram name stay in one piece */
+@media (min-width: 768px) and (max-width: 1199px) {
+  #site-footer .wrap > .grid { grid-template-columns: auto 1fr; column-gap: 1.25rem; }
+  #site-footer .wrap > .grid > div:last-child { padding-left: 1.25rem; }
+  #footer-details { grid-template-columns: 1.1fr 1fr; font-size: 0.875rem; }
+  #footer-details .group { gap: 0.5rem; padding-inline: 0; }
+  #footer-details .group > span:first-child { width: 2.125rem; height: 2.125rem; }
+}
+/* normal laptops: a little narrower, so the row keeps clear gaps once phone and hours are filled in */
+@media (min-width: 1200px) and (max-width: 1399px) {
+  #site-footer .wrap > .grid > [data-fadeup] p.font-display { font-size: 2.5rem; }
+  #footer-details { font-size: 0.875rem; column-gap: 0.875rem; }
+  #footer-details .group { gap: 0.625rem; }
+  #footer-details .group > span:first-child { width: 2.375rem; height: 2.375rem; }
+  #footer-details li:first-child { width: 14.75rem; }
+  #footer-details li:nth-child(3) { max-width: 10.75rem; }
+}
+@media (max-width: 639px) {
+  #site-footer { padding-top: 1.5rem; }
+  #site-footer .wrap > .grid { row-gap: 0.875rem; }
+  #footer-details { row-gap: 0.375rem; }
+  #site-footer .footer-bottom { margin-top: 0.875rem; padding-top: 0.625rem; row-gap: 0; }
 }

@@ -2712,7 +2712,7 @@ const MAIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
   const details = [
     { ic: icon("map-pin", "h-[17px] w-[17px]"), label: "Address", v: c.address, href: c.mapLink, external: true },
     { ic: icon("phone", "h-[17px] w-[17px]"), label: "Phone", v: c.phone, href: c.phone ? `tel:${c.phone.replace(/\s/g, "")}` : null, external: false },
-    { ic: icon("clock", "h-[17px] w-[17px]"), label: "Opening hours", v: c.hours, href: null, external: false },
+    { ic: icon("clock", "h-[17px] w-[17px]"), label: "Opening hours", v: c.hours && c.hours.replace(/ ([ap]\.?m\b)/gi, "\u00a0$1").replace(/ ([–-]) /g, "\u00a0$1\u00a0"), href: null, external: false }, // keeps "11 AM – 11 PM" on one line
     { ic: INSTAGRAM("h-[17px] w-[17px]"), label: "Instagram", v: c.instagramHandle || (c.instagramUrl ? "Follow us" : null), href: c.instagramUrl, external: true },
   ];
   $("#footer-details").innerHTML = details
