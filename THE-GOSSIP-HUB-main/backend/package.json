@@ -9,6 +9,7 @@
     "start": "node server.js",
     "seed": "node scripts/seedMenu.js",
     "create-owner": "node scripts/createOwner.js",
+    "reset-owner": "node scripts/resetOwnerPassword.js",
     "qr": "qrcode"
   },
   "repository": {
