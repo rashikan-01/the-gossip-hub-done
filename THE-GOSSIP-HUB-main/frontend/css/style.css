@@ -7249,6 +7249,5 @@ body[data-page="order"] .cart-bar { display: none !important; }
 /* menu photos: flat, no pop-out */
 .dish-frame { animation: none; box-shadow: none; }
 .dish-frame::after { content: none; }
-.menu-credits { margin-top: 1.5rem; text-align: center; font-size: 0.8125rem; color: rgba(255, 240, 218, 0.6); }
-.menu-credits a, .credits-list a { text-decoration: underline; text-underline-offset: 3px; }
+.credits-list a { text-decoration: underline; text-underline-offset: 3px; }
 .credits-list { display: grid; gap: 0.75rem; max-width: 44rem; margin-top: 1.5rem; padding: 0; list-style: none; line-height: 1.5; }
