@@ -7,7 +7,7 @@
     root.innerHTML = '<p class="muted">Finding your favourites…</p>';
     try {
       const items = await API.myFavourites();
-      if (!items.length) { root.innerHTML = '<section class="gh-fav-empty"><span>♡</span><h2>Nothing saved just yet.</h2><p>Tap the heart on anything tempting in the order menu and it’ll show up here.</p><a class="gh-fav-cta" href="order.html">Explore the menu</a></section>'; return; }
+      if (!items.length) { root.innerHTML = '<section class="gh-fav-empty"><span>♡</span><h2>Nothing saved just yet.</h2><p>Tap the heart on anything tempting in the menu and it’ll show up here.</p><a class="gh-fav-cta" href="menu.html">Explore the menu</a></section>'; return; }
       root.innerHTML = `<div class="gh-fav-grid">${items.map(item=>`<article class="gh-fav-card">${item.image?`<img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy">`: '<div class="gh-fav-placeholder">GH</div>'}<div class="gh-fav-card-body"><p class="gh-fav-category">${esc(item.category||"Gossip Hub menu")}</p><h2>${esc(item.name)}</h2><p>${esc(item.description||"")}</p><div class="gh-fav-card-foot"><strong>${money((item.variants||[])[0]?.price)}</strong><button type="button" data-remove="${esc(item._id)}" aria-label="Remove ${esc(item.name)} from favourites">♥ Remove</button></div></div></article>`).join("")}</div>`;
     } catch (e) { root.innerHTML = `<section class="gh-fav-empty"><h2>We couldn't load your favourites.</h2><p>${esc(e.message)}</p><button class="gh-fav-cta" data-retry>Try again</button></section>`; }
   }

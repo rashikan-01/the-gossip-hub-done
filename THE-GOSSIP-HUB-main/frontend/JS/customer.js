@@ -137,6 +137,7 @@ function loginPage() {
     expired: "Your session has ended. Please log in again.",
     loggedout: "You've been logged out. See you soon!",
     order: "Log in or create an account to place your order. Your cart is saved.",
+    favourites: "Log in or create an account to save your favourite dishes.",
   };
   const notice = notices[params.get("msg")] || (params.get("next") && params.get("next").startsWith("order") ? notices.order : "");
   if (notice) {
@@ -265,7 +266,7 @@ function accountPage() {
         </dl>
         <div class="acc-actions">
           <a href="favourites.html" class="btn btn-secondary">♥ Favourites</a>
-          <a href="order.html" class="btn btn-primary">Order now</a>
+          <a href="menu.html" class="btn btn-primary">Order now</a>
           <button type="button" class="btn btn-secondary" data-change-pin>Change PIN</button>
           <button type="button" class="btn btn-secondary" data-logout>Log out</button>
         </div>
@@ -356,7 +357,7 @@ function accountPage() {
         </div>
         ${list.length
           ? `<ul class="order-list">${list.map(orderHtml).join("")}</ul>`
-          : stateBox(tab === "current" ? "No orders in progress right now." : "No previous orders yet.", { action: '<a href="order.html" class="btn btn-primary">Start an order</a>' })}
+          : stateBox(tab === "current" ? "No orders in progress right now." : "No previous orders yet.", { action: '<a href="menu.html" class="btn btn-primary">Start an order</a>' })}
       </section>`;
   }
 
@@ -731,20 +732,15 @@ function orderDetails(type, { table, date, time, hostel }) {
   return { body: { orderType: "preorder", pickupTime: when.toISOString() } };
 }
 
-/* ═══════════════ ORDER (menu → cart → checkout) ═══════════════ */
+/* ═══════════════ ORDER (checkout only: dishes are chosen on the Menu page) ═══════════════ */
 function orderPage() {
-  const listEl = $("#ord-list");
-  const catsEl = $("#ord-cats");
   const aside = $("#checkout");
   const DRAFT = "gossiphub-order-draft";
   const params = new URLSearchParams(location.search);
 
   let menu = [];
-  let favouriteIds = new Set();
   let menuError = null;
   let byId = new Map();
-  const find = { q: "", diet: "all" };
-  const chosen = new Map(); // item id → selected variant label
   let editing = null; // cart line key whose note is being edited
   let submitting = false;
   let checkoutError = "";
@@ -759,150 +755,22 @@ function orderPage() {
   const pickDefault = defaultPickup();
   if (!draft.date || draft.date < pickDefault.min || draft.date > pickDefault.max) { draft.date = pickDefault.date; draft.time = pickDefault.time; }
   const saveDraft = () => { try { sessionStorage.setItem(DRAFT, JSON.stringify(draft)); } catch {} };
+  saveDraft(); // a table number from a link survives the trip to the Menu page
 
-  const foodDot = (t) => `<span class="food-dot food-dot--${t === "nonveg" ? "nonveg" : t === "both" ? "both" : "veg"}" title="${t === "nonveg" ? "Non-vegetarian" : t === "both" ? "Veg and non-veg options" : "Vegetarian"}"></span>`;
   const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
   /* ── menu ── */
   async function loadMenu() {
-    listEl.setAttribute("aria-busy", "true");
+    menuError = null;
     try {
-      if (API.isCustomer()) { try { favouriteIds = new Set((await API.myFavourites()).map(x => String(x._id))); } catch {} }
       menu = await API.getMenu();
       byId = new Map(menu.map((m) => [m._id, m]));
-      menuError = null;
+      if (!menu.length) menuError = "The online menu is empty right now. Please check back soon.";
     } catch (err) {
-      menuError = err.message;
+      menuError = `We couldn't check today's menu. ${err.message}`;
     }
-    listEl.removeAttribute("aria-busy");
-    renderMenu();
     renderCheckout();
   }
-
-  function matches(m) {
-    if (find.diet === "veg" && m.foodType === "nonveg") return false;
-    if (find.diet === "nonveg" && m.foodType === "veg") return false;
-    if (find.q) {
-      const hay = `${m.name} ${m.description || ""} ${m.category}`.toLowerCase();
-      return find.q.split(/\s+/).every((w) => hay.includes(w));
-    }
-    return true;
-  }
-
-  const catId = (c) => `cat-${norm(c)}`;
-
-  function itemHtml(m) {
-    const label = chosen.get(m._id) || m.variants[0].label;
-    const v = m.variants.find((x) => x.label === label) || m.variants[0];
-    const line = Cart.lines.find((l) => l.key === `m:${m._id}:${v.label}`);
-    const multi = m.variants.length > 1;
-    return `
-      <article class="ord-item ${m.available ? "" : "is-out"}" data-item="${esc(m._id)}">
-        ${m.image ? `<div class="ord-item__img"><img src="${esc(m.image)}" alt="" loading="lazy" onerror="this.parentNode.remove()" /></div>` : ""}
-        <div class="ord-item__body">
-          <h3 class="ord-item__name">${foodDot(m.foodType)}${esc(m.name)}</h3>
-          ${m.description ? `<p class="ord-item__desc">${esc(m.description)}</p>` : ""}
-          ${multi
-            ? `<div class="variant-group" role="radiogroup" aria-label="Options for ${esc(m.name)}">${m.variants.map((x) =>
-                `<button type="button" role="radio" class="variant ${x.label === v.label ? "is-on" : ""}" aria-checked="${x.label === v.label}" data-variant="${esc(x.label)}" ${m.available ? "" : "disabled"}>${esc(x.label)} · ${rupee(x.price)}</button>`).join("")}</div>`
-            : `<p class="price ord-item__price">${rupee(v.price)}</p>`}
-        </div>
-        <div class="ord-item__act">
-          <button type="button" class="ord-fav ${favouriteIds.has(m._id) ? "is-saved" : ""}" data-favourite="${esc(m._id)}" aria-label="${favouriteIds.has(m._id) ? "Remove from" : "Add to"} favourites" aria-pressed="${favouriteIds.has(m._id)}">${favouriteIds.has(m._id) ? "♥" : "♡"}</button>
-          ${!m.available
-            ? `<span class="sold-out">Sold out</span>`
-            : line
-              ? `<div class="stepper" aria-label="Quantity of ${esc(m.name)}">
-                  <button type="button" data-step="-1" aria-label="Remove one ${esc(m.name)}">−</button>
-                  <span aria-live="polite">${line.qty}</span>
-                  <button type="button" data-step="1" aria-label="Add one more ${esc(m.name)}" ${line.qty >= 20 ? "disabled" : ""}>+</button>
-                </div>`
-              : `<button type="button" class="btn btn-primary btn-sm" data-add>Add</button>`}
-        </div>
-      </article>`;
-  }
-
-  function renderMenu() {
-    if (menuError) {
-      catsEl.innerHTML = "";
-      listEl.innerHTML = stateBox(`Couldn't load the menu. ${esc(menuError)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-menu-retry>Try again</button>' });
-      return;
-    }
-    if (!menu.length) {
-      catsEl.innerHTML = "";
-      listEl.innerHTML = stateBox("The online menu is empty right now. Please check back soon.");
-      return;
-    }
-    const groups = new Map();
-    for (const m of menu) if (matches(m)) (groups.get(m.category) || groups.set(m.category, []).get(m.category)).push(m);
-    catsEl.innerHTML = [...groups.keys()].map((c) => `<a href="#${catId(c)}" class="chip">${esc(c)} <span class="chip__n">${groups.get(c).length}</span></a>`).join("");
-    listEl.innerHTML = groups.size
-      ? [...groups].map(([c, items]) => `
-          <section class="ord-cat" id="${catId(c)}" aria-labelledby="${catId(c)}-h">
-            <h2 class="ord-cat__title" id="${catId(c)}-h">${esc(c)}</h2>
-            <div class="ord-grid">${items.map(itemHtml).join("")}</div>
-          </section>`).join("")
-      : stateBox("No dishes match your search.", { action: '<button type="button" class="btn btn-secondary" data-clear-search>Clear filters</button>' });
-  }
-
-  /** Re-draw just one item card (keeps scroll position and focus). */
-  function refreshItem(id) {
-    const el = $(`[data-item="${CSS.escape(id)}"]`, listEl);
-    const m = byId.get(id);
-    if (!el || !m) return;
-    const focusedStep = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.step : null;
-    el.outerHTML = itemHtml(m);
-    const fresh = $(`[data-item="${CSS.escape(id)}"]`, listEl);
-    const target = (focusedStep && $(`[data-step="${focusedStep}"]`, fresh)) || $("[data-add], [data-step]", fresh);
-    if (document.activeElement === document.body && target) target.focus();
-  }
-
-  listEl.addEventListener("click", async (e) => {
-    const t = e.target;
-    const fav = t.closest("[data-favourite]");
-    if (fav) {
-      if (!API.isCustomer()) return toLogin("favourites");
-      const id = fav.dataset.favourite; fav.disabled = true;
-      try { if (favouriteIds.has(id)) { await API.removeFavourite(id); favouriteIds.delete(id); } else { await API.addFavourite(id); favouriteIds.add(id); } renderMenu(); }
-      catch (err) { flash(err.message, "error"); fav.disabled = false; }
-      return;
-    }
-    if (t.closest("[data-menu-retry]")) { listEl.innerHTML = stateBox("Loading the menu…", { spinner: true }); return loadMenu(); }
-    if (t.closest("[data-clear-search]")) {
-      find.q = ""; find.diet = "all"; $("#ord-q").value = "";
-      $$("[data-diet]").forEach((b) => { b.classList.toggle("is-on", b.dataset.diet === "all"); b.setAttribute("aria-pressed", String(b.dataset.diet === "all")); });
-      return renderMenu();
-    }
-    const card = t.closest("[data-item]");
-    if (!card) return;
-    const m = byId.get(card.dataset.item);
-    if (!m || !m.available) return;
-    const vb = t.closest("[data-variant]");
-    if (vb) { chosen.set(m._id, vb.dataset.variant); return refreshItem(m._id); }
-    const label = chosen.get(m._id) || m.variants[0].label;
-    const v = m.variants.find((x) => x.label === label) || m.variants[0];
-    if (t.closest("[data-add]")) {
-      Cart.addLiveItem(m, v, { from: card });
-      return;
-    }
-    const st = t.closest("[data-step]");
-    if (st) {
-      const key = `m:${m._id}:${v.label}`;
-      const line = Cart.lines.find((l) => l.key === key);
-      if (line) Cart.setQty(key, line.qty + Number(st.dataset.step));
-    }
-  });
-
-  let qTimer = 0;
-  $("#ord-q").addEventListener("input", (e) => {
-    clearTimeout(qTimer);
-    qTimer = setTimeout(() => { find.q = e.target.value.trim().toLowerCase(); renderMenu(); }, 150);
-  });
-  $$("[data-diet]").forEach((b) => b.addEventListener("click", () => {
-    find.diet = b.dataset.diet;
-    $$("[data-diet]").forEach((x) => { x.classList.toggle("is-on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
-    renderMenu();
-  }));
 
   /* ── cart lines checked against the live menu ── */
   /** Returns { line, item, problem } for every cart line. Lines added from the showcase menu
@@ -922,7 +790,7 @@ function orderPage() {
         : item.variants.find((v) => l.size && norm(v.label) === norm(l.size)) || (item.variants.length === 1 ? item.variants[0] : null);
       if (!variant) return { line: l, item, problem: l.variantLabel
         ? "This option isn't available any more — please remove it."
-        : `Choose an option for ${item.name}: remove this and add it again from the menu below.` };
+        : `Choose an option for ${item.name}: remove this and add it again from the menu.` };
       if (!item.available) return { line: l, item, problem: "Sold out right now — please remove it." };
       if (l.menuItemId !== item._id || l.variantLabel !== variant.label || l.unitPrice !== variant.price || l.name !== item.name) {
         patches.push([l.key, { menuItemId: item._id, variantLabel: variant.label, unitPrice: variant.price, name: item.name, size: item.variants.length > 1 ? variant.label : undefined }]);
@@ -974,12 +842,33 @@ function orderPage() {
     const who = API.customer();
     const canPlace = count > 0 && !problems && menu.length > 0 && !submitting;
 
+    if (!count) {
+      aside.innerHTML = `
+        <div class="co-card co-blank">
+          <h2 id="checkout-h" class="card-title">Your cart is empty</h2>
+          <p class="muted">Pick something tasty from the menu, then come back here to place your order.</p>
+          <a href="menu.html" class="btn btn-primary btn-lg">Browse the menu</a>
+        </div>`;
+      return;
+    }
     aside.innerHTML = `
       <div class="co-card">
         <div class="co-head">
-          <h2 id="checkout-h" class="card-title">Your order</h2>
+          <h2 id="checkout-h" class="card-title">Your dishes</h2>
           <span class="muted">${count} item${count === 1 ? "" : "s"}</span>
         </div>
+        <ul class="co-lines">${lines.map(lineHtml).join("")}</ul>
+        <div class="field">
+          <label for="co-note">Note for the kitchen <span class="muted">(optional)</span></label>
+          <textarea id="co-note" rows="2" maxlength="300" placeholder="Allergies, celebrations, anything we should know" data-draft="note">${esc(draft.note)}</textarea>
+        </div>
+        <div class="co-foot">
+          <a href="menu.html" class="btn btn-secondary btn-sm">+ Add more dishes</a>
+          <button type="button" class="link-btn" data-clear>Clear cart</button>
+        </div>
+      </div>
+      <div class="co-card">
+        <h2 class="card-title">Order details</h2>
 
         <div class="seg" role="radiogroup" aria-label="How would you like it?">
           <button type="button" role="radio" aria-checked="${draft.type === "dinein"}" data-type="dinein">Dine-in</button>
@@ -1003,15 +892,6 @@ function orderPage() {
             </div>
             <p class="muted small">At least ${PREORDER_MIN_MINUTES} minutes from now, up to ${PREORDER_MAX_DAYS} days ahead.</p>`}
 
-        ${count
-          ? `<ul class="co-lines">${lines.map(lineHtml).join("")}</ul>`
-          : `<div class="co-empty"><p><strong>Your cart is empty.</strong></p><p class="muted">Add dishes from the menu to get started.</p></div>`}
-
-        ${count ? `
-          <div class="field">
-            <label for="co-note">Note for the kitchen <span class="muted">(optional)</span></label>
-            <textarea id="co-note" rows="2" maxlength="300" placeholder="Allergies, celebrations, anything we should know" data-draft="note">${esc(draft.note)}</textarea>
-          </div>
           <fieldset class="field">
             <legend>Payment</legend>
             <div class="seg seg--sm" role="radiogroup" aria-label="Payment">
@@ -1024,13 +904,13 @@ function orderPage() {
             <div class="co-totals__total"><dt>Total</dt><dd class="price">${rupee(subtotal)}</dd></div>
           </dl>
           ${problems ? `<p class="form-alert">${problems} item${problems === 1 ? " needs" : "s need"} attention before you can order.</p>` : ""}
+          ${menuError ? `<p class="form-alert" role="alert">${esc(menuError)} <button type="button" class="link-btn" data-menu-retry>Try again</button></p>` : ""}
           ${checkoutError ? `<p class="form-alert" role="alert">${esc(checkoutError)}</p>` : ""}
           ${loggedIn
-            ? `<button type="button" class="btn btn-primary btn-lg w-full co-place" data-place ${canPlace ? "" : "disabled"}>${submitting ? '<span class="spinner spinner--sm" aria-hidden="true"></span>Placing order…' : `Place order · ${rupee(subtotal)}`}</button>
+            ? `<button type="button" class="btn btn-primary btn-lg w-full co-place" data-place ${canPlace ? "" : "disabled"}>${submitting ? '<span class="spinner spinner--sm" aria-hidden="true"></span>Placing order…' : !menu.length && !menuError ? "Checking today's menu…" : `Place order · ${rupee(subtotal)}`}</button>
                <p class="muted small co-who">Ordering as ${esc(who ? who.name : "")} · <a href="account.html">My account</a></p>`
             : `<a class="btn btn-primary btn-lg w-full" href="login.html?next=${encodeURIComponent("order.html#checkout")}">Log in to place order</a>
                <p class="muted small co-who">New here? <a href="login.html?tab=register&next=${encodeURIComponent("order.html#checkout")}">Create an account</a> — it takes 10 seconds.</p>`}
-          <button type="button" class="link-btn co-clear" data-clear>Clear cart</button>` : ""}
       </div>`;
     if (editing) { const inp = $("[data-note-input]", aside); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
   }
@@ -1053,6 +933,7 @@ function orderPage() {
     if (ty) { draft.type = ty.dataset.type; saveDraft(); checkoutError = ""; return renderCheckout(); }
     const pay = t.closest("[data-pay]");
     if (pay) { draft.payment = pay.dataset.pay; saveDraft(); return renderCheckout(); }
+    if (t.closest("[data-menu-retry]")) { menuError = null; renderCheckout(); return loadMenu(); }
     if (t.closest("[data-clear]")) { if (confirm("Remove everything from your cart?")) Cart.clear(); return; }
     if (t.closest("[data-place]")) return placeOrder(t.closest("[data-place]"));
     const li = t.closest("[data-key]");
@@ -1090,7 +971,6 @@ function orderPage() {
       // availability can change while the page is open: check against the latest menu first
       menu = await API.getMenu();
       byId = new Map(menu.map((m) => [m._id, m]));
-      renderMenu();
       const lines = resolveLines();
       if (lines.some((x) => x.problem)) {
         submitting = false;
@@ -1138,7 +1018,7 @@ function orderPage() {
         <p class="confirm__total">Total <span class="price">${rupee(o.total)}</span> · ${payLabel(o)}</p>
         <div class="confirm__actions">
           <a href="account.html" class="btn btn-primary">Track my order</a>
-          <a href="order.html" class="btn btn-secondary">Order something else</a>
+          <a href="menu.html" class="btn btn-secondary">Order something else</a>
         </div>
       </section>`;
     const sec = $(".confirm", root);
@@ -1156,15 +1036,6 @@ function orderPage() {
   Cart.subscribe(() => {
     if (aside.dataset.mode === "done") return;
     renderCheckout();
-    // update only the cards whose cart state changed
-    $$("[data-item]", listEl).forEach((el) => {
-      const m = byId.get(el.dataset.item);
-      if (!m) return;
-      const label = chosen.get(m._id) || m.variants[0].label;
-      const line = Cart.lines.find((l) => l.key === `m:${m._id}:${label}`);
-      const shown = $(".stepper span", el);
-      if ((line ? String(line.qty) : null) !== (shown ? shown.textContent : null)) refreshItem(m._id);
-    });
   });
 
   renderCheckout();

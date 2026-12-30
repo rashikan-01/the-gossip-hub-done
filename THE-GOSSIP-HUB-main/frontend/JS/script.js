@@ -165,9 +165,90 @@ const site = {
 };
 
 /* ═══════════════ HELPERS ═══════════════ */
-const productById = (id) => products.find((x) => x.id === id);
-const productsIn = (c) => products.filter((x) => x.category === c);
-const categoryName = (c) => (categories.find((x) => x.id === c) || {}).name || c;
+const productById = (id) => dishes.find((x) => x.id === id) || products.find((x) => x.id === id);
+const productsIn = (c) => dishes.filter((x) => x.category === c);
+const categoryName = (c) => (menuCats.find((x) => x.id === c) || categories.find((x) => x.id === c) || {}).name || c;
+
+/* ═══════════════ LIVE MENU ═══════════════
+   The Menu page shows the menu from the admin panel. `products` above is only the showcase on the
+   home page: those dishes can be ordered only if the live menu has a dish with the same name. */
+let dishes = [];
+let menuCats = [];
+let menuError = "";
+const menuSubs = []; // called whenever the live menu arrives, changes or fails to load
+const plain = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function applyMenu(list) {
+  const seen = new Map();
+  dishes = list.map((m) => {
+    const id = plain(m.category);
+    if (!seen.has(id)) seen.set(id, { id, name: m.category, blurb: (categories.find((c) => c.id === id) || {}).blurb || "" });
+    return {
+      id: m._id,
+      live: m,
+      name: m.name,
+      category: id,
+      description: m.description || "",
+      price: Math.min(...m.variants.map((v) => v.price)),
+      sizes: m.variants.map((v) => ({ label: v.label, price: v.price })),
+      veg: m.foodType !== "nonveg",
+      both: m.foodType === "both",
+      available: m.available,
+      image: m.image || "",
+      alt: m.name,
+      moods: [],
+    };
+  });
+  menuCats = [...seen.values()];
+}
+const liveMatch = (p) => (p.live ? p : dishes.find((d) => d.available && plain(d.name) === plain(p.name)));
+const goToMenu = () => { location.href = PAGES.menu; };
+const dietDot = (p, cls = "") => (p.both ? `<span class="inline-flex shrink-0 gap-1 ${cls}">${vegDot(true)}${vegDot(false)}</span>` : vegDot(p.veg, cls));
+const MENU_CACHE = "gossiphub-menu";
+function loadLiveMenu() {
+  if (!window.GossipAPI) return;
+  menuError = "";
+  window.GossipAPI.getMenu().then((list) => {
+    const text = JSON.stringify(list);
+    let old = null;
+    try { old = localStorage.getItem(MENU_CACHE); localStorage.setItem(MENU_CACHE, text); } catch {}
+    if (dishes.length && old === text) return;
+    applyMenu(list);
+    if (!list.length) menuError = "The online menu is empty right now. Please check back soon.";
+    menuSubs.forEach((f) => f());
+  }).catch((err) => {
+    if (dishes.length) return; // keep showing the remembered menu; checkout re-checks everything
+    menuError = err.message;
+    menuSubs.forEach((f) => f());
+  });
+}
+try { applyMenu(JSON.parse(localStorage.getItem(MENU_CACHE)) || []); } catch { dishes = []; menuCats = []; }
+
+/* Hearts: dishes saved to the customer's favourites. */
+const favs = {
+  ids: new Set(),
+  paint(scope = document) {
+    $$("[data-fav]", scope).forEach((b) => b.setAttribute("aria-pressed", String(favs.ids.has(b.dataset.fav))));
+  },
+  load() {
+    const API = window.GossipAPI;
+    if (API && API.isCustomer()) API.myFavourites().then((l) => { favs.ids = new Set(l.map((m) => m._id)); favs.paint(); }).catch(() => {});
+  },
+  async toggle(btn) {
+    const API = window.GossipAPI;
+    if (!API.isCustomer()) { location.href = "login.html?next=menu.html&msg=favourites"; return; }
+    const id = btn.dataset.fav;
+    const on = !favs.ids.has(id);
+    btn.disabled = true;
+    try {
+      await (on ? API.addFavourite(id) : API.removeFavourite(id));
+      on ? favs.ids.add(id) : favs.ids.delete(id);
+      notify(on ? "Saved to your favourites" : "Removed from your favourites");
+    } catch (err) { notify(err.message); }
+    btn.disabled = false;
+    favs.paint();
+  },
+};
+const heartBtn = (p) => `<button type="button" data-fav="${escapeHtml(p.id)}" class="heart-btn" aria-pressed="${favs.ids.has(p.id)}" aria-label="Save ${escapeHtml(p.name)} to favourites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.6 3.5 9.3A4.8 4.8 0 0 1 12 6.3a4.8 4.8 0 0 1 8.5 3c0 6.3-8.5 11.2-8.5 11.2Z"/></svg></button>`;
 /** Has a real price and is available, so it can go in the cart. */
 const isOrderable = (x) => x.available && x.price !== null;
 
@@ -357,6 +438,7 @@ function addProduct(p, opts = {}) {
   const size = opts.size || (p.sizes && p.sizes.length ? p.sizes[0] : undefined);
   const unit = size ? size.price : p.price;
   if (unit == null || !p.available) return;
+  if (p.live) return addLiveItem(p.live, p.live.variants.find((v) => v.label === size.label), { qty: opts.qty, from: opts.from });
   const qty = opts.qty || 1;
   const showSize = size && p.sizes.length > 1;
   store.add({ key: `${p.id}${size ? `__${size.label}` : ""}`, productId: p.id, name: p.name, image: p.image, size: showSize ? size.label : undefined, unitPrice: unit }, qty);
@@ -696,15 +778,16 @@ const productPanel = (() => {
     root.innerHTML = `
       <div class="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="pp-title">
         <div data-pp-close class="pp-backdrop absolute inset-0 bg-espresso/60 backdrop-blur-sm"></div>
-        <div class="pp-sheet relative grid max-h-[92svh] w-full max-w-4xl overflow-y-auto rounded-t-[32px] bg-cream shadow-2xl sm:rounded-[32px] md:grid-cols-2 md:overflow-hidden">
+        <div class="pp-sheet ${p.live && !p.image ? "pp-sheet--plain" : ""} relative grid max-h-[92svh] w-full max-w-4xl overflow-y-auto rounded-t-[32px] bg-cream shadow-2xl sm:rounded-[32px] md:grid-cols-2 md:overflow-hidden">
           <div data-pp-photo class="relative aspect-[4/3] bg-peach md:aspect-auto md:min-h-[480px]">
             <div class="pp-photo-in absolute inset-0">${photo(p.image, p.alt, "", true)}</div>
             <span class="absolute left-4 top-4 rounded-full bg-cream/95 px-3 py-1 text-xs font-semibold">${escapeHtml(categoryName(p.category))}</span>
+            ${p.live ? `<span class="pp-heart">${heartBtn(p)}</span>` : ""}
           </div>
           <div class="flex flex-col p-6 md:overflow-y-auto md:p-8">
             <div class="pp-line flex items-start justify-between gap-4">
               <div class="flex items-start gap-2">
-                ${vegDot(p.veg, "mt-2")}
+                ${dietDot(p, "mt-2")}
                 <h3 id="pp-title" class="font-display text-[clamp(1.6rem,4vw,2.2rem)] uppercase leading-[1]">${escapeHtml(p.name)}</h3>
               </div>
               <button data-pp-close class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white ring-1 ring-espresso/10 transition hover:bg-espresso hover:text-cream" aria-label="Close">${icon("x", "h-5 w-5")}</button>
@@ -714,9 +797,9 @@ const productPanel = (() => {
             ${
               sized
                 ? `<fieldset class="pp-line mt-6">
-                <legend class="mb-2 text-sm font-bold">Choose a size</legend>
-                <div class="grid grid-cols-3 gap-2">
-                  ${p.sizes.map((s) => `<label data-size="${s.label}"><input type="radio" name="size" class="sr-only" /><span class="block font-display text-xl">${s.label}</span><span class="text-sm font-semibold">₹${s.price}</span></label>`).join("")}
+                <legend class="mb-2 text-sm font-bold">Choose an option</legend>
+                <div class="grid ${p.sizes.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-2">
+                  ${p.sizes.map((s) => `<label data-size="${escapeHtml(s.label)}"><input type="radio" name="size" class="sr-only" /><span class="block font-bold">${escapeHtml(s.label)}</span><span class="text-sm font-semibold">₹${s.price}</span></label>`).join("")}
                 </div>
               </fieldset>`
                 : ""
@@ -733,7 +816,7 @@ const productPanel = (() => {
                   <button data-pp-add class="btn btn-primary btn-lg flex-1 justify-between active:scale-95"><span>Add to cart</span><span data-pp-total></span></button>
                 </div>
               </div>`
-                : `<p class="pp-line mt-auto rounded-2xl bg-peach/50 p-4 pt-4 text-sm text-espresso/80">${p.priceLabel === "MRP" ? "Sold at printed MRP — ask at the counter." : "Price not listed yet — ask at the counter."}</p>`
+                : `<p class="pp-line mt-auto rounded-2xl bg-peach/50 p-4 pt-4 text-sm text-espresso/80">${!p.available ? "Sold out right now." : p.priceLabel === "MRP" ? "Sold at printed MRP — ask at the counter." : "Price not listed yet — ask at the counter."}</p>`
             }
           </div>
         </div>
@@ -768,6 +851,8 @@ const productPanel = (() => {
     if (!p) return;
     const t = e.target;
     if (t.closest("[data-pp-close]")) return close();
+    const heart = t.closest("[data-fav]");
+    if (heart) return favs.toggle(heart);
     const lab = t.closest("[data-size]");
     if (lab) {
       size = p.sizes.find((s) => s.label === lab.dataset.size);
@@ -783,7 +868,8 @@ const productPanel = (() => {
   });
   return { open, close };
 })();
-const openProduct = (p) => productPanel.open(p);
+/** Showcase dishes open their live twin; if the live menu has none, the visitor goes to the menu. */
+const openProduct = (p) => { const d = liveMatch(p); d ? productPanel.open(d) : goToMenu(); };
 
 /* ═══════════════ SCROLL REVEALS ═══════════════ */
 /** Fade-and-rise once, when an element scrolls into view. Elements: [data-reveal] (y 28) and [data-fadeup] (y 32). */
@@ -1781,11 +1867,11 @@ const signature = $("#signature") && (() => {
   /* ── add to cart ── */
   function paintAdd() {
     const p = order[0];
-    const sized = !!p.sizes && p.sizes.length > 1;
+    const sized = ((liveMatch(p) || p).sizes || []).length > 1;
     addBtn.disabled = p.price == null;
     $("#sig-add-label").innerHTML = added
       ? `${icon("check", "h-5 w-5", 2.4)}Added to cart`
-      : `${icon("shopping-bag", "h-5 w-5 transition-transform duration-300 group-hover:-rotate-12", 1.9)}${sized ? "Add to Cart · pick size" : "Add to Cart"}`;
+      : `${icon("shopping-bag", "h-5 w-5 transition-transform duration-300 group-hover:-rotate-12", 1.9)}${!liveMatch(p) ? "See the menu" : sized ? "Add to Cart · pick option" : "Add to Cart"}`;
   }
   function swapAddLabel() {
     const l = $("#sig-add-label");
@@ -1796,10 +1882,11 @@ const signature = $("#signature") && (() => {
     };
     a ? (a.onfinish = draw) : draw();
   }
+  menuSubs.push(() => { if (order[0]) paintAdd(); });
   addBtn.addEventListener("click", () => {
-    const p = order[0];
-    if (p.price == null) return;
-    if (p.sizes && p.sizes.length > 1) return openProduct(p);
+    const p = liveMatch(order[0]);
+    if (!p) return goToMenu();
+    if (p.sizes.length > 1) return openProduct(p);
     addProduct(p, { from: $(".sig-plate", stage) });
     added = true;
     swapAddLabel();
@@ -1879,6 +1966,8 @@ const FX = {
   burgers: "stack", sandwiches: "stack", wraps: "stack",
   pizza: "pizza", beverages: "bubbles", desserts: "sparkle", sides: "sparkle",
 };
+/** Page effect for a live category, by its name. */
+const fxFor = (id) => (/burger|sandwich|wrap/.test(id) ? "stack" : /pizza/.test(id) ? "pizza" : /shake|mocktail|beverage|juice/.test(id) ? "bubbles" : /momo|soup|chinese|pasta|maggi|tea|coffee/.test(id) ? "steam" : FX[id] || "sparkle");
 const FX_SVG = {
   leaf: (c = "#6a9a3c") => `<svg viewBox="0 0 16 16"><path d="M2 14C2 6 7 2 14 2c0 7-4 12-12 12Z" fill="${c}"/><path d="M3 13 11 5" stroke="#38231F" stroke-opacity=".35" stroke-width="1"/></svg>`,
   tomato: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#d9483b"/><circle cx="8" cy="8" r="4.2" fill="#f07a62"/><circle cx="6.5" cy="7" r="1" fill="#ffd9b0"/><circle cx="9.5" cy="9" r="1" fill="#ffd9b0"/></svg>`,
@@ -1908,12 +1997,12 @@ function effectsHtml(kind) {
 }
 
 function dishHtml(p, index = 0) {
-  const kind = FX[p.category];
+  const kind = fxFor(p.category);
   // Effects only appear on hover / when added, so the pages stay clean.
   const ambient = false;
   return `<span class="dish" style="--i:${index}"${ambient ? " data-ambient" : ""}>
     <span class="dish-frame relative block overflow-hidden rounded-2xl bg-peach/60 h-[60px] w-[60px]">${photo(p.image, p.alt)}<span class="dish-glare" aria-hidden="true"></span></span>
-    <span class="dish-lift" aria-hidden="true"><span class="dish-float"><span class="dish-hover"><span class="dish-pop"><span class="dish-cut">${photo(p.image, "")}</span></span>${effectsHtml(kind)}</span></span></span>
+    ${!p.image ? "" : `<span class="dish-lift" aria-hidden="true"><span class="dish-float"><span class="dish-hover"><span class="dish-pop"><span class="dish-cut">${photo(p.image, "")}</span></span>${effectsHtml(kind)}</span></span></span>`}
   </span>`;
 }
 
@@ -1923,14 +2012,14 @@ function menuRowHtml(p, index = 0) {
     <button data-open="${p.id}" class="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="${escapeHtml(p.name)}, ${priceText(p)}. View details">
       ${dishHtml(p, index)}
       <span class="min-w-0 flex-1">
-        <span class="flex items-start gap-1.5">${vegDot(p.veg, "mt-[3px]")}<span class="font-bold leading-snug text-espresso text-[0.95rem]">${escapeHtml(p.name)}</span></span>
+        <span class="flex items-start gap-1.5">${dietDot(p, "mt-[3px]")}<span class="font-bold leading-snug text-espresso text-[0.95rem]">${escapeHtml(p.name)}</span></span>
         <span class="mt-0.5 block text-espresso/60 line-clamp-1 text-[0.8rem]">${escapeHtml(p.description)}</span>
-        ${sized ? `<span class="mt-1 flex flex-wrap gap-x-3 text-[0.82rem] font-semibold text-cherry">${p.sizes.map((s) => `<span><span class="text-espresso/50">${s.label}</span> ₹${s.price}</span>`).join("")}</span>` : ""}
+        ${sized ? `<span class="mt-1 flex flex-wrap gap-x-3 text-[0.82rem] font-semibold text-cherry">${p.sizes.map((s) => `<span><span class="text-espresso/50">${escapeHtml(s.label)}</span> ₹${s.price}</span>`).join("")}</span>` : ""}
       </span>
     </button>
     <div class="flex shrink-0 flex-col items-end gap-1">
       ${!sized ? `<span class="price font-display text-[1.05rem] text-cherry">${priceText(p)}</span>` : ""}
-      ${isOrderable(p) ? `<button data-add="${p.id}" aria-label="${sized ? `Choose size for ${escapeHtml(p.name)}` : `Add ${escapeHtml(p.name)} to cart`}" class="add-btn relative grid h-9 w-9 place-items-center rounded-full text-cream transition-colors hover:bg-cherry bg-espresso">${icon("plus", "add-plus-icon h-4 w-4")}</button>` : ""}
+      <span class="menu-row__act">${heartBtn(p)}${!p.available ? '<span class="sold-out">Sold out</span>' : ""}${isOrderable(p) ? `<button data-add="${p.id}" aria-label="${sized ? `Choose an option for ${escapeHtml(p.name)}` : `Add ${escapeHtml(p.name)} to cart`}" class="add-btn relative grid h-9 w-9 place-items-center rounded-full text-cream transition-colors hover:bg-cherry bg-espresso">${icon("plus", "add-plus-icon h-4 w-4")}</button>` : ""}</span>
     </div>
   </div>`;
 }
@@ -1938,11 +2027,11 @@ function menuRowHtml(p, index = 0) {
 /** Dishes per page. `compact` (phones, one page at a time) puts one fewer dish on each page.
     With `fits(spec)`, each page instead takes as many dishes as fit (measured), up to a cap. */
 function buildPages(compact = false, fits = null) {
-  const FIRST = fits ? 5 : compact ? 3 : 4;
-  const REST = fits ? 6 : compact ? 4 : 5;
+  const FIRST = fits ? (compact ? 5 : 6) : compact ? 3 : 4;
+  const REST = fits ? (compact ? 6 : 7) : compact ? 4 : 5;
   const pages = [{ kind: "cover" }, { kind: "index" }];
   const catStart = {};
-  for (const cat of categories) {
+  for (const cat of menuCats) {
     const items = productsIn(cat.id);
     catStart[cat.id] = pages.length;
     /** Most dishes from `at` that fit on one page (at least one). */
@@ -1982,7 +2071,7 @@ function pageHtml(spec, number, catStart) {
       <p class="font-serif text-lg italic text-cherry">Inside</p>
       <h3 class="font-display text-4xl uppercase text-espresso">Contents</h3>
       <ol class="mt-5 flex-1 space-y-0.5">
-        ${categories.map((c) => `<li><button data-jump="${catStart[c.id]}" class="flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left text-espresso transition hover:bg-peach/50"><span class="font-bold">${escapeHtml(c.name)}</span><span class="mx-1 flex-1 translate-y-[-3px] border-b-2 border-dotted border-espresso/25"></span><span class="font-display text-sm text-cherry">${catStart[c.id] + 1}</span></button></li>`).join("")}
+        ${menuCats.map((c) => `<li><button data-jump="${catStart[c.id]}" class="flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left text-espresso transition hover:bg-peach/50"><span class="font-bold">${escapeHtml(c.name)}</span><span class="mx-1 flex-1 translate-y-[-3px] border-b-2 border-dotted border-espresso/25"></span><span class="font-display text-sm text-cherry">${catStart[c.id] + 1}</span></button></li>`).join("")}
       </ol>
       <p class="mt-3 flex items-center gap-4 text-xs text-espresso/60">
         <span class="flex items-center gap-1.5">${vegDot(true)} Veg</span>
@@ -2045,21 +2134,18 @@ const flipbook = $("#flipbook") && (() => {
     };
   }
 
-  /** (Re)paginates for the current page size. Phones: pages are filled with as many dishes as
-      really fit at this width (names and prices wrap on narrow screens, so a fixed count clipped
-      dishes). Wider screens keep the fixed 4 / 5 dishes per page. */
+  /** (Re)paginates for the current page size: pages are filled with as many dishes as really fit
+      (names, options and prices wrap differently, so a fixed count clipped dishes or left gaps). */
   let laidOut = "";
   function paginate() {
     const key = `${compact}|${Math.round(pageW)}|${Math.round(pageH)}`;
     if (key === laidOut) return;
     laidOut = key;
-    if (!compact) {
-      ({ pages, catStart } = buildPages(false));
-    } else {
+    {
       const pr = probe(pageW);
-      const fakeStart = Object.fromEntries(categories.map((c) => [c.id, 99]));
+      const fakeStart = Object.fromEntries(menuCats.map((c) => [c.id, 99]));
       pageH = Math.max(pageH, pr.height(pageHtml({ kind: "index" }, 1, fakeStart))); // the contents page must fit too
-      ({ pages, catStart } = buildPages(true, (spec) => pr.height(pageHtml(spec, 99, fakeStart)) <= pageH));
+      ({ pages, catStart } = buildPages(compact, (spec) => pr.height(pageHtml(spec, 99, fakeStart)) <= pageH));
       pr.remove();
     }
     html = pages.map((sp, i) => pageHtml(sp, i, catStart));
@@ -2107,6 +2193,7 @@ const flipbook = $("#flipbook") && (() => {
     slot.classList.toggle("is-empty", i == null);
     slot.classList.toggle("is-hard", i != null && (pages[i].kind === "cover" || pages[i].kind === "back"));
     markRows(slot);
+    favs.paint(slot);
   }
 
   function show() {
@@ -2272,6 +2359,8 @@ const flipbook = $("#flipbook") && (() => {
   function onClick(e) {
     const jumpBtn = e.target.closest("[data-jump]");
     if (jumpBtn) return jump(+jumpBtn.dataset.jump);
+    const heart = e.target.closest("[data-fav]");
+    if (heart) return favs.toggle(heart);
     const add = e.target.closest("[data-add]");
     if (add) {
       const p = productById(add.dataset.add);
@@ -2298,10 +2387,10 @@ const flipbook = $("#flipbook") && (() => {
 
   /* ── search + filters ── */
   const filtering = () => !!(find.q || find.diet !== "all" || find.price !== "any");
-  const catName = (id) => (categories.find((c) => c.id === id) || {}).name || "";
+  const catName = (id) => (menuCats.find((c) => c.id === id) || {}).name || "";
   function matches(x) {
     if (find.diet === "veg" && !x.veg) return false;
-    if (find.diet === "nonveg" && x.veg) return false;
+    if (find.diet === "nonveg" && x.veg && !x.both) return false;
     if (find.price !== "any") {
       if (x.price == null) return false;
       const [lo, hi] = find.price.split("-");
@@ -2327,13 +2416,13 @@ const flipbook = $("#flipbook") && (() => {
       <button type="button" data-find="${x.id}" class="fb-card-main" aria-label="Show ${escapeHtml(x.name)} in the menu book">
         <span class="fb-card-img">${photo(x.image, x.alt)}</span>
         <span class="fb-card-body">
-          <span class="fb-card-name">${vegDot(x.veg, "mt-[2px]")}<span>${escapeHtml(x.name)}</span></span>
+          <span class="fb-card-name">${dietDot(x, "mt-[2px]")}<span>${escapeHtml(x.name)}</span></span>
           <span class="fb-card-cat">${escapeHtml(catName(x.category))}</span>
         </span>
       </button>
       <div class="fb-card-foot">
         <span class="price text-cherry">${priceText(x)}</span>
-        ${isOrderable(x) ? `<button type="button" data-find-add="${x.id}" class="fb-card-add" aria-label="${sized ? `Choose size for ${escapeHtml(x.name)}` : `Add ${escapeHtml(x.name)} to cart`}">${icon("plus", "h-4 w-4")}</button>` : ""}
+        ${isOrderable(x) ? `<button type="button" data-find-add="${x.id}" class="fb-card-add" aria-label="${sized ? `Choose an option for ${escapeHtml(x.name)}` : `Add ${escapeHtml(x.name)} to cart`}">${icon("plus", "h-4 w-4")}</button>` : ""}
       </div>
     </div>`;
   }
@@ -2347,7 +2436,7 @@ const flipbook = $("#flipbook") && (() => {
     markRows(book);
     paintUi();
     if (!on) return;
-    const list = products.filter(matches);
+    const list = dishes.filter(matches);
     findCount.textContent = list.length
       ? `${list.length} ${list.length === 1 ? "dish" : "dishes"}`
       : "No dishes match";
@@ -2541,8 +2630,29 @@ const flipbook = $("#flipbook") && (() => {
       }, reducedMotion() ? 900 : 2100);
     });
   }
-  return {
+  /** Shown until the live menu is here (the server can need a minute to wake up). */
+  function waiting() {
+    root.innerHTML = `<div class="menu-wait" role="status">${menuError
+      ? `<p>${escapeHtml(menuError)}</p><button type="button" class="btn btn-light" data-menu-retry>Try again</button>`
+      : '<span class="spinner" aria-hidden="true"></span><p>Loading the menu…</p><p class="menu-wait__hint">The first time can take up to a minute.</p>'}</div>`;
+  }
+  root.addEventListener("click", (e) => {
+    if (e.target.closest("[data-menu-retry]")) { loadLiveMenu(); waiting(); }
+  });
+  /** Prices, dishes or availability changed while the page is open. */
+  function refreshBook() {
+    if (router.current !== "menu") return;
+    if (!ready || !dishes.length) return api.enter();
+    if (turning) return setTimeout(refreshBook, 400);
+    laidOut = "";
+    tallestH = 0;
+    build();
+    paintFind();
+  }
+  menuSubs.push(refreshBook);
+  const api = {
     enter() {
+      if (!dishes.length) return waiting();
       if (!ready) {
         init();
         ready = true;
@@ -2551,16 +2661,22 @@ const flipbook = $("#flipbook") && (() => {
       playOpening();
     },
   };
+  return api;
 })();
 
 /* ═══════════════ ABOUT ═══════════════ */
 const about = $("#about") && (() => {
   const section = $("#about");
-  const vegCount = products.filter((p) => p.veg).length;
-  $("[data-stat='categories']").textContent = categories.length;
-  $("#about-badges").innerHTML = [`${products.length} dishes & drinks`, `${vegCount} vegetarian picks`, "Veg & non-veg", "Shakes & mojitos", "Chai to cold coffee"]
+  function paintStats() {
+  const list = dishes.length ? dishes : products;
+  const vegCount = list.filter((p) => p.veg).length;
+  $("[data-stat='categories']").textContent = (menuCats.length ? menuCats : categories).length;
+  $("#about-badges").innerHTML = [`${list.length} dishes & drinks`, `${vegCount} vegetarian picks`, "Veg & non-veg", "Shakes & mojitos", "Chai to cold coffee"]
     .map((t) => `<span class="rounded-full border border-sage bg-sage/40 px-4 py-2 text-sm font-semibold text-espresso/80">${escapeHtml(t)}</span>`)
     .join("");
+  }
+  paintStats();
+  menuSubs.push(paintStats);
 
   const masks = $$("[data-mask]", section);
   const lines = $$("[data-about-line]", section);
@@ -2950,6 +3066,8 @@ initReveals();
 initMagnetic();
 router.start();
 intro.start();
+if (["home", "menu", "about"].includes(document.body.dataset.page)) loadLiveMenu();
+if (document.body.dataset.page === "menu") favs.load();
 
 })();
 
