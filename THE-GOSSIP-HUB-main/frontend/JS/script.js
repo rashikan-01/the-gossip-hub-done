@@ -2677,11 +2677,11 @@ const MAIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
     { ic: MAIL, label: "Email", v: c.email },
     { ic: icon("clock", "h-5 w-5"), label: "Opening hours", v: c.hours },
     { ic: INSTAGRAM("h-5 w-5"), label: "Instagram", v: c.instagramHandle },
-  ].filter((r) => r.v); // customers only see details that are filled in
+  ].filter((r) => r.v || r.label !== "Email"); // email is optional; the others say "Coming soon" until filled in
   // Contact page only.
   if ($("#contact-rows")) $("#contact-rows").innerHTML = rows
     .map(({ ic, label, v }) => {
-      let body = `<span class="break-words">${escapeHtml(v)}</span>`;
+      let body = v ? `<span class="break-words">${escapeHtml(v)}</span>` : `<span class="font-serif italic opacity-50">Coming soon</span>`;
       if (label === "Email") body = `<a href="mailto:${escapeHtml(v)}" class="break-all hover:text-cherry">${escapeHtml(v)}</a>`;
       if (label === "Call us" && v) body = `<a href="tel:${escapeHtml(v.replace(/\s/g, ""))}" class="hover:text-cherry">${escapeHtml(v)}</a>`;
       if (label === "Instagram" && v && c.instagramUrl) body = `<a href="${escapeHtml(c.instagramUrl)}" target="_blank" rel="noreferrer" class="hover:text-cherry">${escapeHtml(v)}</a>`;
