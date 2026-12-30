@@ -7196,6 +7196,8 @@ body.has-cart-bar .combo-sticky { bottom: calc(var(--cart-bar-space) + env(safe-
 @media (min-width: 1200px) {
   #site-footer .wrap > .grid { grid-template-columns: auto 1fr; column-gap: 1.5rem; }
   #site-footer .wrap > .grid > div:last-child { padding-left: 1.25rem; }
-  #site-footer .wrap > .grid > [data-fadeup] p.font-display { font-size: 1.875rem; flex-wrap: nowrap; }
-  #footer-details { grid-template-columns: repeat(4, auto); justify-content: space-between; column-gap: 0.5rem; font-size: 0.8125rem; }
+  #site-footer .wrap > .grid > [data-fadeup] p.font-display { margin-top: 0.125rem; font-size: 2.125rem; flex-wrap: nowrap; }
+  #footer-details { grid-template-columns: repeat(4, auto); justify-content: space-between; column-gap: 0.25rem; font-size: 0.8125rem; }
+  #site-footer { padding-top: 1.25rem; padding-bottom: 0.625rem; }
+  #site-footer .footer-bottom { margin-top: 1rem; padding-top: 0.5rem; font-size: 0.8125rem; }
 }
