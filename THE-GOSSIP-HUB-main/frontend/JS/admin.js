@@ -210,6 +210,8 @@ const VIEWS = {
   menu: { title: "Menu management", render: menuView },
   ratings: { title: "Customer ratings", render: ratingsView },
   loyalty: { title: "Loyalty rewards", render: loyaltyView },
+  messages: { title: "Messages", render: messagesView },
+  gallery: { title: "Gallery", render: galleryView },
   leaderboard: { title: "Game leaderboard", render: leaderboardView },
   account: { title: staff.role === "owner" ? "Staff accounts" : "My account", render: accountView },
 };
@@ -245,6 +247,16 @@ async function updateActiveBadge() {
     const b = $("[data-active-count]");
     b.hidden = !list.length;
     b.textContent = list.length >= 200 ? "200+" : list.length;
+  } catch {}
+}
+
+/** Sidebar badge: contact messages nobody has dealt with yet. */
+async function updateMessageBadge() {
+  try {
+    const list = await API.messages({ status: "new", limit: 100 });
+    const b = $("[data-message-count]");
+    b.hidden = !list.length;
+    b.textContent = list.length >= 100 ? "100+" : list.length;
   } catch {}
 }
 
@@ -844,6 +856,194 @@ function loyaltyView() {
   input.focus();
 }
 
+/* ═══════════════ MESSAGES (contact form inbox) ═══════════════ */
+function messagesView() {
+  const LIMIT = 20;
+  const TABS = [["new", "New"], ["resolved", "Resolved"], ["", "All"]];
+  let status = "new";
+  let page = 1;
+  let seq = 0;
+
+  const card = (m) => `
+    <article class="adm-order" data-message="${esc(m._id)}">
+      <header class="adm-order__head">
+        <div>
+          <p class="adm-order__id">${esc(m.name)}</p>
+          <p class="adm-order__cust"><a href="tel:+91${esc(m.phone)}">${esc(m.phone)}</a> · ${esc(ago(m.createdAt))}</p>
+        </div>
+        <span class="tag">${m.status === "new" ? "New" : "Resolved"}</span>
+      </header>
+      <p class="adm-message">${esc(m.message)}</p>
+      <div class="adm-order__actions">
+        <button type="button" class="btn ${m.status === "new" ? "btn-primary" : "btn-secondary"} btn-sm" data-set="${m.status === "new" ? "resolved" : "new"}">${m.status === "new" ? "Mark resolved" : "Move back to new"}</button>
+      </div>
+    </article>`;
+
+  async function load() {
+    const my = ++seq;
+    const stale = () => current !== "messages" || my !== seq;
+    try {
+      const list = await API.messages({ status, page, limit: LIMIT });
+      if (stale()) return;
+      if (!list.length && page > 1) { page--; return load(); } // the last message on this page was just moved
+      // The API returns no total, so a full page means there may be another one.
+      const pager = page > 1 || list.length === LIMIT ? `
+        <nav class="adm-pager" aria-label="Message pages">
+          <button type="button" class="btn btn-secondary btn-sm" data-page="-1" ${page === 1 ? "disabled" : ""}>← Newer</button>
+          <span class="muted small">Page ${page}</span>
+          <button type="button" class="btn btn-secondary btn-sm" data-page="1" ${list.length < LIMIT ? "disabled" : ""}>Older →</button>
+        </nav>` : "";
+      view.innerHTML = `
+        <div class="adm-toolbar">
+          <div class="adm-tabs no-scrollbar" role="tablist" aria-label="Message status">
+            ${TABS.map(([k, label]) => `<button type="button" role="tab" class="chip ${status === k ? "is-on" : ""}" aria-selected="${status === k}" data-tab="${k}">${label}</button>`).join("")}
+          </div>
+        </div>
+        ${list.length ? `<div class="adm-orders-grid">${list.map(card).join("")}</div>` : stateBox(status === "new" ? "No new messages." : "No messages here yet.")}${pager}`;
+    } catch (err) {
+      if (err.status === 401 || stale()) return;
+      view.innerHTML = stateBox(`Couldn't load messages. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  view.onclick = async (e) => {
+    const t = e.target;
+    if (t.closest("[data-retry]")) return load();
+    const tab = t.closest("[data-tab]");
+    if (tab) { status = tab.dataset.tab; page = 1; return load(); }
+    const p = t.closest("[data-page]");
+    if (p) {
+      page = Math.max(1, page + Number(p.dataset.page));
+      $$("[data-page]", view).forEach((b) => (b.disabled = true));
+      return load().then(() => window.scrollTo({ top: 0 }));
+    }
+    const set = t.closest("[data-set]");
+    if (!set) return;
+    setBusy(set, true, "Saving…");
+    try {
+      await API.setMessageStatus(set.closest("[data-message]").dataset.message, set.dataset.set);
+      flash(set.dataset.set === "resolved" ? "Message marked as resolved" : "Message moved back to new");
+    } catch (err) { flash(err.message, "error"); }
+    if (current === "messages") load();
+    updateMessageBadge();
+  };
+  view.onchange = view.oninput = view.onsubmit = null;
+  VIEWS.messages.refresh = load;
+  load();
+  poll(load, 60000);
+}
+
+/* ═══════════════ GALLERY (photos on the public Gallery page) ═══════════════ */
+function galleryView() {
+  // same limits as the backend
+  const MAX_FILES = 10;
+  const MAX_MB = 5;
+  const TYPES = ["image/jpeg", "image/png", "image/webp"];
+  let items = [];
+  let seq = 0;
+  view.innerHTML = `
+    <section class="adm-panel adm-narrow">
+      <h2 class="card-title">Add photos</h2>
+      <p class="muted small">JPG, PNG or WebP, up to ${MAX_MB} MB each, ${MAX_FILES} at a time. Once you add photos, they replace the built-in ones on the Gallery page.</p>
+      <form class="adm-gallery-form" data-upload novalidate>
+        <div class="field"><label for="gl-files">Photos</label><input id="gl-files" name="images" type="file" accept="${TYPES.join(",")}" multiple /></div>
+        <div class="field-row">
+          <div class="field"><label for="gl-cap">Caption <span class="muted">(optional)</span></label><input id="gl-cap" name="caption" maxlength="100" /></div>
+          <div class="field"><label for="gl-cat">Category <span class="muted">(optional)</span></label><input id="gl-cat" name="category" maxlength="40" placeholder="e.g. Interior, Food, Events" /></div>
+        </div>
+        <p class="form-alert" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Upload</button>
+      </form>
+    </section>
+    <div data-result>${stateBox("Loading photos…", { spinner: true })}</div>`;
+  const result = $("[data-result]", view);
+
+  const card = (g) => `
+    <article class="adm-photo" data-id="${esc(g._id)}">
+      <img src="${esc(g.thumbUrl || g.imageUrl)}" alt="${esc(g.caption || "Gallery photo")}" loading="lazy" />
+      <div class="field"><label for="cap-${esc(g._id)}">Caption</label><input id="cap-${esc(g._id)}" data-caption maxlength="100" value="${esc(g.caption)}" /></div>
+      <div class="field"><label for="cat-${esc(g._id)}">Category</label><input id="cat-${esc(g._id)}" data-category maxlength="40" value="${esc(g.category)}" /></div>
+      <div class="adm-order__actions">
+        <button type="button" class="btn btn-ghost-danger btn-sm" data-remove>Delete</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-save>Save</button>
+      </div>
+    </article>`;
+  function draw() {
+    result.innerHTML = items.length
+      ? `<p class="muted small adm-count">${items.length} photo${items.length === 1 ? "" : "s"}, newest first</p><div class="adm-photos">${items.map(card).join("")}</div>`
+      : stateBox("No uploaded photos yet. The Gallery page is showing the built-in ones.");
+  }
+  async function load() {
+    const my = ++seq;
+    const stale = () => current !== "gallery" || my !== seq;
+    try {
+      const list = await API.gallery({ limit: 200 });
+      if (stale()) return;
+      items = list;
+      draw();
+    } catch (err) {
+      if (stale()) return;
+      result.innerHTML = stateBox(`Couldn't load the photos. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+    }
+  }
+
+  view.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const files = [...f.images.files];
+    const alertEl = $(".form-alert", f);
+    const fail = (msg) => { alertEl.hidden = false; alertEl.textContent = msg; };
+    alertEl.hidden = true;
+    if (!files.length) return fail("Choose at least one photo.");
+    if (files.length > MAX_FILES) return fail(`Choose up to ${MAX_FILES} photos at a time.`);
+    const wrong = files.find((x) => !TYPES.includes(x.type));
+    if (wrong) return fail(`${wrong.name} is not a JPG, PNG or WebP photo.`);
+    const big = files.find((x) => x.size > MAX_MB * 1024 * 1024);
+    if (big) return fail(`${big.name} is larger than ${MAX_MB} MB.`);
+    const btn = $('button[type="submit"]', f);
+    setBusy(btn, true, "Uploading…");
+    try {
+      const added = await API.uploadGallery(new FormData(f));
+      f.reset();
+      flash(`${added.length} photo${added.length === 1 ? "" : "s"} added`);
+      if (current === "gallery") load();
+    } catch (err) { fail(err.message); }
+    setBusy(btn, false);
+  };
+  view.onclick = async (e) => {
+    const t = e.target;
+    if (t.closest("[data-retry]")) return load();
+    const el = t.closest("[data-id]");
+    const save = t.closest("[data-save]");
+    const remove = t.closest("[data-remove]");
+    if (!el || !(save || remove)) return;
+    const id = el.dataset.id;
+    if (remove && !(await confirmDialog("Delete this photo?", "It will be removed from the website. This can't be undone.", "Delete photo", true))) return;
+    setBusy(save || remove, true, save ? "Saving…" : "Deleting…");
+    try {
+      if (save) {
+        const saved = await API.updateGalleryItem(id, { caption: $("[data-caption]", el).value, category: $("[data-category]", el).value });
+        items = items.map((x) => (x._id === id ? saved : x));
+        flash("Photo saved");
+      } else {
+        await API.deleteGalleryItem(id);
+        items = items.filter((x) => x._id !== id);
+        flash("Photo deleted");
+      }
+    } catch (err) { flash(err.message, "error"); }
+    // Touch only this card, so unsaved captions on the others are kept.
+    if (!el.isConnected) return;
+    if (remove && !items.some((x) => x._id === id)) {
+      el.remove();
+      if (!items.length) return draw();
+      $(".adm-count", result).textContent = `${items.length} photo${items.length === 1 ? "" : "s"}, newest first`;
+    } else setBusy(save || remove, false);
+  };
+  view.onchange = view.oninput = null;
+  VIEWS.gallery.refresh = load;
+  load();
+}
+
 /* ═══════════════ E. GAME LEADERBOARD (moderation) ═══════════════ */
 function leaderboardView() {
   let rows = [];
@@ -993,5 +1193,10 @@ function accountView() {
 route();
 if (staff.passwordIsTemporary) flash("You're using a temporary password. Please change it in the account page.");
 updateActiveBadge();
-setInterval(() => document.visibilityState === "visible" && updateActiveBadge(), 60000);
+updateMessageBadge();
+setInterval(() => {
+  if (document.visibilityState !== "visible") return;
+  updateActiveBadge();
+  updateMessageBadge();
+}, 60000);
 })();

@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/style.css" />
   <script src="JS/api.js" defer></script>
   <script src="JS/script.js" defer></script>
+  <script src="JS/contact.js" defer></script>
 </head>
 <body data-page="contact">
 
@@ -187,6 +188,19 @@
             </div>
           </div>
           <div data-reveal data-delay="0.15" id="contact-map" class="relative min-h-[320px] overflow-hidden rounded-[32px] bg-espresso"></div>
+        </div>
+        <div class="wrap contact-form-wrap">
+          <form id="contact-form" class="card" aria-labelledby="contact-form-h" novalidate>
+            <h2 id="contact-form-h" class="card-title">Send us a message</h2>
+            <div class="field-row">
+              <div class="field"><label for="cf-name">Your name</label><input id="cf-name" name="name" type="text" maxlength="60" autocomplete="name" /></div>
+              <div class="field"><label for="cf-phone">Mobile number</label><input id="cf-phone" name="phone" type="tel" inputmode="tel" maxlength="16" autocomplete="tel" placeholder="10 digit number" /></div>
+            </div>
+            <div class="field"><label for="cf-message">Message</label><textarea id="cf-message" name="message" rows="4" maxlength="1000"></textarea></div>
+            <p class="form-alert" role="alert" hidden></p>
+            <p class="form-notice" role="status" hidden></p>
+            <button type="submit" class="btn btn-primary">Send message</button>
+          </form>
         </div>
       </section>
     </div>

@@ -127,6 +127,8 @@
     staffLogout: () => clearSession(S),
 
     health: () => request("/health"),
+    sendMessage: (message) => request("/contact", { method: "POST", body: message }),
+    gallery: (params) => request(`/gallery${q(params)}`),
 
     /* â”€â”€ menu (public) â”€â”€ */
     getMenu: (params) => request(`/menu${typeof params === "string" ? (params ? `?${params}` : "") : q(params)}`),
@@ -201,6 +203,12 @@
     deleteStaff: (id) => request(`/staff/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),
 
     staffOrders: (params) => request(`/orders${q(params)}`, { auth: S }),
+    messages: (params) => request(`/contact${q(params)}`, { auth: S }),
+    setMessageStatus: (id, status) =>
+      request(`/contact/${encodeURIComponent(id)}/status`, { method: "PATCH", body: { status }, auth: S }),
+    uploadGallery: (formData) => request("/gallery", { method: "POST", body: formData, auth: S }),
+    updateGalleryItem: (id, item) => request(`/gallery/${encodeURIComponent(id)}`, { method: "PUT", body: item, auth: S }),
+    deleteGalleryItem: (id) => request(`/gallery/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),
     customerLoyalty: (phone) => request(`/loyalty/customer/${encodeURIComponent(phone)}`, { auth: S }),
     redeemReward: (phone) => request("/loyalty/redeem", { method: "POST", body: { phone }, auth: S }),
     staffRatings: (params) => request(`/ratings${q(params)}`, { auth: S }),

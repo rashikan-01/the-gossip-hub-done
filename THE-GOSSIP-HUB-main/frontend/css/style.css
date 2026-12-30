@@ -7145,3 +7145,16 @@ body.has-cart-bar .combo-sticky { bottom: calc(var(--cart-bar-space) + env(safe-
 .gh-fav-footer { padding:1.5rem; text-align:center; background:#38231f; color:#fff0da; font-family:"Playfair Display",serif; font-style:italic; }
 .gh-fav-toasts { position:fixed; bottom:1rem; right:1rem; }
 @media(max-width:520px){.gh-fav-header nav{gap:.75rem;font-size:.8rem}.gh-fav-main h1{font-size:clamp(2.6rem,14vw,4rem)}.ord-fav{width:2rem;height:2rem}}
+
+/* contact form, admin messages, admin gallery */
+.contact-form-wrap { margin-top: 2.5rem; }
+#contact-form .field-row { margin-top: 1rem; }
+#contact-form .form-alert, #contact-form .form-notice, #contact-form .btn { margin-top: 1rem; }
+#contact-form [hidden] { display: none; }
+.adm-message { white-space: pre-line; overflow-wrap: anywhere; }
+.adm-gallery-form { margin-top: 1rem; }
+.adm-gallery-form .btn { margin-top: 1rem; }
+.adm-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+.adm-photo { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.9rem; border-radius: 22px; background: #fff; }
+.adm-photo .field + .field { margin-top: 0; }
+.adm-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--color-sage); }

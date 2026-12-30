@@ -2627,17 +2627,37 @@ const gallery = $("#gallery-grid") && (() => {
     "col-span-2 row-span-1",
   ];
   const grid = $("#gallery-grid");
-  grid.innerHTML = site.photos.gallery
+  // Photos uploaded in the admin panel replace the built-in ones. The last list is remembered in this
+  // browser, so returning visitors see the right photos at once instead of a swap.
+  const CACHE = "gossiphub-gallery";
+  let live = [];
+  let entered = false;
+  try { live = JSON.parse(localStorage.getItem(CACHE)) || []; } catch {}
+  function draw() {
+    const list = live.length ? live : site.photos.gallery;
+    const full = list.length - (list.length % spans.length); // photos after the last full set are single tiles
+    grid.innerHTML = list
     .map(
       (g, i) => `
-    <figure data-clip style="--rd:${(i % 4) * 0.08}s" class="group relative overflow-hidden rounded-[28px] bg-peach ${spans[i % spans.length]}" tabindex="0">
+    <figure data-clip style="--rd:${(i % 4) * 0.08}s" class="group relative overflow-hidden rounded-[28px] bg-peach ${i < full ? spans[i % spans.length] : "col-span-1 row-span-1"}" tabindex="0">
       ${photo(g.id, g.alt, "transition-transform duration-[1.2s] ease-[var(--ease-snap)] group-hover:scale-110")}
-      <figcaption class="absolute bottom-3 left-3 translate-y-2 rounded-full bg-cream/95 px-3 py-1.5 text-sm font-semibold opacity-0 transition duration-500 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:opacity-100">${escapeHtml(g.label)}</figcaption>
+      ${g.label ? `<figcaption class="absolute bottom-3 left-3 translate-y-2 rounded-full bg-cream/95 px-3 py-1.5 text-sm font-semibold opacity-0 transition duration-500 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:opacity-100">${escapeHtml(g.label)}</figcaption>` : ""}
     </figure>`,
     )
     .join("");
+  }
+  draw();
+  if (window.GossipAPI) window.GossipAPI.gallery().then((items) => {
+    const next = items.map((g) => ({ id: g.optimizedUrl || g.imageUrl, alt: g.caption || "Photo from Gossip Hub", label: g.caption }));
+    if (JSON.stringify(next) === JSON.stringify(live)) return;
+    live = next;
+    try { localStorage.setItem(CACHE, JSON.stringify(live)); } catch {}
+    draw();
+    if (entered) enter();
+  }).catch(() => {}); // server unreachable: keep what is on screen
 
   function enter() {
+    entered = true;
     const figs = $$("figure[data-clip]:not([data-revealed])", grid);
     if (reducedMotion() || !("IntersectionObserver" in window)) return figs.forEach((f) => f.setAttribute("data-revealed", ""));
     const io = new IntersectionObserver((entries) => entries.forEach((e) => {
