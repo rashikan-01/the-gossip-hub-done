@@ -145,13 +145,13 @@ const site = {
   name: "Gossip Hub",
   tagline: "Good Food. Great Vibes. Better Conversations.",
   contact: {
-    address: null, // e.g. "12, Example Road, Lucknow"
+    address: "Kursi Road, Bakshi Ka Talab, Uttar Pradesh 226026",
     phone: null, // e.g. "+91 90000 00000"
     hours: null, // e.g. "Mon–Sun · 11 AM – 11 PM"
-    instagramUrl: null, // e.g. "https://instagram.com/gossiphub"
-    instagramHandle: null, // e.g. "@gossiphub"
-    mapEmbedUrl: null, // Google Maps "Share → Embed a map" src URL
-    mapLink: null, // Google Maps link for the "Get directions" button
+    instagramUrl: "https://www.instagram.com/thegossiphub_lko/",
+    instagramHandle: "@thegossiphub_lko",
+    mapEmbedUrl: "https://www.google.com/maps?q=The+Gossip+Hub+Kursi+Road+Lucknow+226026&z=15&output=embed",
+    mapLink: "https://www.google.com/maps/dir/?api=1&destination=The+Gossip+Hub+Kursi+Road+Lucknow+226026",
   },
   /** Product ids for the Bestsellers collection. */
   popularPicks: ["cheesy-lover-burger", "chicken-tikka-pizza", "paneer-kurkure-momos", "classic-cheese-loaded-fries", "red-sauce-pasta-veg", "kitkat-shake", "chicken-tandoori-wrap", "chocolava-cake"],
