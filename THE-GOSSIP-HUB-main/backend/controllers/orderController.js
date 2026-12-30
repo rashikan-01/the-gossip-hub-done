@@ -1,5 +1,6 @@
 const Order = require("../models/Order");
 const MenuItem = require("../models/MenuItem");
+const Rating = require("../models/Rating");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const { buildOrderItems, parseOrderDetails } = require("../utils/orderHelpers");
@@ -65,10 +66,12 @@ exports.createOrder = asyncHandler(async (req, res) => {
   res.status(201).json(order);
 });
 
-// GET /api/orders/mine
+// GET /api/orders/mine   (each order also has rated: true/false, so the site offers a rating only once)
 exports.getMyOrders = asyncHandler(async (req, res) => {
   const orders = await Order.find({ customer: req.customer._id }).sort({ createdAt: -1 }).limit(50);
-  res.json(orders);
+  const ratedIds = await Rating.distinct("order", { order: { $in: orders.map((o) => o._id) } });
+  const rated = new Set(ratedIds.map(String));
+  res.json(orders.map((o) => ({ ...o.toJSON(), rated: rated.has(String(o._id)) })));
 });
 
 // GET /api/orders/mine/:id

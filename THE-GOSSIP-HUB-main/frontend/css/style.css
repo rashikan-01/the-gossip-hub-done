@@ -7160,3 +7160,19 @@ body.has-cart-bar .combo-sticky { bottom: calc(var(--cart-bar-space) + env(safe-
 .adm-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--color-sage); }
 .adm-cafe .field, .adm-cafe .field-row, .adm-cafe .btn { margin-top: 1rem; }
 .adm-cafe .field-row .field { margin-top: 0; }
+
+/* footer: shorter. Wider details column so the address needs fewer lines, smaller wordmark. */
+#site-footer { padding-top: 0.875rem; padding-bottom: 0.5rem; }
+#site-footer .wrap > .grid { row-gap: 0.75rem; }
+#site-footer .footer-bottom { margin-top: 0.5rem; padding-top: 0.4rem; }
+#footer-details { margin-top: 0.25rem; font-size: 0.875rem; }
+@media (min-width: 768px) {
+  #site-footer .wrap > .grid { grid-template-columns: 2fr 3fr; }
+  #site-footer .wrap > .grid > [data-fadeup] p.font-display { font-size: clamp(2rem, 3.8vw, 3.25rem); }
+  #footer-details { grid-template-columns: 1.25fr 1fr; }
+}
+/* phones: the address gets a full row, so do long Instagram names */
+@media (min-width: 360px) and (max-width: 639px) {
+  #footer-details li:first-child, #footer-details li:last-child { grid-column: 1 / -1; }
+  #site-footer .wrap > .grid > [data-fadeup] p.font-display { font-size: clamp(2.25rem, 11vw, 3.5rem); }
+}

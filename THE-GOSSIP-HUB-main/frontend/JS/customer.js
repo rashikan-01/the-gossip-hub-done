@@ -232,6 +232,7 @@ function accountPage() {
   let loadError = null;
   const open = new Set(); // order ids whose details are expanded
 
+  const isRated = (o) => o.rated || ratedOrders.has(o._id);
   const isCurrent = (o) => ["placed", "preparing", "served"].includes(o.status);
 
   async function load(first = false) {
@@ -328,8 +329,7 @@ function accountPage() {
               <span class="order-card__sum">Total <span class="price">${rupee(o.total)}</span></span>
             </div>
             <div class="order-card__actions">
-              ${o.status === "placed" ? `<button type="button" class="btn btn-secondary btn-sm" data-cancel="${esc(o._id)}">Cancel order</button>` : ""}
-              ${o.status === "paid" ? `<button type="button" class="btn btn-secondary btn-sm" data-rate="${esc(o._id)}">${ratedOrders.has(o._id) ? "Rating submitted" : "Rate this visit"}</button>` : ""}
+              ${o.status === "paid" ? `<button type="button" class="btn btn-secondary btn-sm" data-rate="${esc(o._id)}" ${isRated(o) ? "disabled" : ""}>${isRated(o) ? "Rating submitted" : "Rate this visit"}</button>` : ""}
               ${o.status === "placed" ? `<button type="button" class="btn btn-secondary btn-sm" data-cancel="${esc(o._id)}">Cancel order</button>
               <button type="button" class="btn btn-secondary btn-sm" data-edit="${esc(o._id)}">Edit order</button>` : ""}
               <button type="button" class="btn btn-primary btn-sm" data-reorder="${esc(o._id)}">Reorder</button>
@@ -371,12 +371,12 @@ function accountPage() {
   }
 
   function ratingDialog(o) {
-    if (ratedOrders.has(o._id)) return;
+    if (isRated(o)) return;
     const dlg = document.createElement("dialog"); dlg.className = "gh-dialog gh-rating-dialog";
     const stars = (name, label) => `<fieldset class="rating-field"><legend>${label}</legend><div class="rating-stars" role="radiogroup" aria-label="${label}">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="${name}" value="${n}" ${n===5?"checked":""}><span aria-hidden="true">★</span><em class="sr-only">${n} stars</em></label>`).join("")}</div></fieldset>`;
     dlg.innerHTML = `<form class="gh-dialog__form" novalidate><p class="eyebrow">A little feedback goes a long way</p><h2 class="card-title">How was your visit?</h2><p class="muted">Order #${shortId(o._id)}</p>${stars("foodRating","Food")}${stars("musicRating","Music")}${stars("interiorRating","Interior & ambience")}<fieldset class="rating-field"><legend>Rate your dishes <span class="muted">(optional)</span></legend>${o.items.map((i,idx)=>`<div class="item-rating"><span>${esc(i.name)}</span><select name="item-${idx}" data-menu-id="${esc(i.menuItem || i.menuItemId || "")}"><option value="">Skip</option>${[1,2,3,4,5].map(n=>`<option value="${n}">${n} ★</option>`).join("")}</select></div>`).join("")}</fieldset><label class="rating-field">Anything you'd like us to know? <textarea name="comment" rows="3" maxlength="500" placeholder="Tell us what made it special…"></textarea></label><p class="form-alert" role="alert" hidden></p><div class="gh-dialog__actions"><button type="button" class="btn btn-secondary" data-close>Maybe later</button><button type="submit" class="btn btn-primary">Send my rating</button></div></form>`;
     document.body.appendChild(dlg); const form = $("form",dlg); $("[data-close]",form).onclick=()=>dlg.close(); dlg.addEventListener("close",()=>dlg.remove());
-    form.addEventListener("submit",async e=>{e.preventDefault(); const btn=$('button[type="submit"]',form), alertEl=$(".form-alert",form); const itemRatings=[...form.querySelectorAll("select[data-menu-id]")].filter(x=>x.value && x.dataset.menuId).map(x=>({menuItemId:x.dataset.menuId,rating:Number(x.value)})); setBusy(btn,true,"Sending…"); try { await API.submitRating({orderId:o._id,foodRating:Number(form.foodRating.value),musicRating:Number(form.musicRating.value),interiorRating:Number(form.interiorRating.value),comment:form.comment.value.trim(),itemRatings}); ratedOrders.add(o._id); dlg.close(); flash("Thank you! Your feedback means a lot. ❤️"); render(); } catch(err) { setBusy(btn,false); alertEl.hidden=false; alertEl.textContent=err.message; }});
+    form.addEventListener("submit",async e=>{e.preventDefault(); const btn=$('button[type="submit"]',form), alertEl=$(".form-alert",form); const itemRatings=[...form.querySelectorAll("select[data-menu-id]")].filter(x=>x.value && x.dataset.menuId).map(x=>({menuItemId:x.dataset.menuId,rating:Number(x.value)})); setBusy(btn,true,"Sending…"); try { await API.submitRating({orderId:o._id,foodRating:Number(form.foodRating.value),musicRating:Number(form.musicRating.value),interiorRating:Number(form.interiorRating.value),comment:form.comment.value.trim(),itemRatings}); ratedOrders.add(o._id); dlg.close(); flash("Thank you! Your feedback means a lot. ❤️"); render(); } catch(err) { if (err.status === 409) { ratedOrders.add(o._id); dlg.close(); flash(err.message); return render(); } setBusy(btn,false); alertEl.hidden=false; alertEl.textContent=err.message; }});
     dlg.showModal();
   }
 

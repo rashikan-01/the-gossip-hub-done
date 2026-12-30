@@ -68,6 +68,8 @@ Generated images should not be committed to the repository.
 Status flow: `placed -> preparing -> served -> paid`. `placed` and `preparing` can also go to `cancelled`.
 Moving to `paid` adds a loyalty stamp automatically (one per paid order, max one per day).
 
+`GET /orders/mine` also returns `rated` (true or false) on each order.
+
 ## Favourites (customer)
 | Method | Route |
 |---|---|
