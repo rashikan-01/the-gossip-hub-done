@@ -186,6 +186,8 @@ $("[data-staff-initial]").textContent = (staff.username || "S")[0].toUpperCase()
 
 $("[data-account-label]").textContent = staff.role === "owner" ? "Staff accounts" : "My account";
 
+if (staff.role !== "owner") $$("[data-owner-only]").forEach((el) => el.remove());
+
 /* ── sidebar ── */
 const sidebar = $("#adm-sidebar");
 const scrim = $(".adm-scrim");
@@ -212,6 +214,7 @@ const VIEWS = {
   loyalty: { title: "Loyalty rewards", render: loyaltyView },
   messages: { title: "Messages", render: messagesView },
   gallery: { title: "Gallery", render: galleryView },
+  ...(staff.role === "owner" ? { cafe: { title: "Cafe info", render: cafeView } } : {}),
   leaderboard: { title: "Game leaderboard", render: leaderboardView },
   account: { title: staff.role === "owner" ? "Staff accounts" : "My account", render: accountView },
 };
@@ -1044,6 +1047,100 @@ function galleryView() {
   load();
 }
 
+/* ═══════════════ CAFE INFO (owner only) ═══════════════ */
+function cafeView() {
+  let doc = {};
+  let seq = 0;
+  const field = (id, label, value, attrs = "", hint = "") => `
+    <div class="field"><label for="ci-${id}">${label}</label><input id="ci-${id}" name="${id}" value="${esc(value)}" ${attrs} />${hint ? `<p class="muted small">${hint}</p>` : ""}</div>`;
+
+  async function load() {
+    const my = ++seq;
+    const stale = () => current !== "cafe" || my !== seq;
+    view.innerHTML = stateBox("Loading…", { spinner: true });
+    try {
+      doc = await API.cafe();
+    } catch (err) {
+      if (stale()) return;
+      // Only "nothing saved yet" may open an empty form: saving replaces everything on the server.
+      if (err.status !== 404) {
+        view.innerHTML = stateBox(`Couldn't load the cafe info. ${esc(err.message)}`, { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
+        return;
+      }
+      doc = {};
+    }
+    if (stale()) return;
+    const c = API.cafeDetails(doc); // what the website shows right now
+    view.innerHTML = `
+      <form class="adm-panel adm-narrow adm-cafe" data-cafe novalidate>
+        <h2 class="card-title">Cafe info</h2>
+        <p class="muted small">Shown on the Contact and About pages and at the bottom of every page.</p>
+        ${field("address", "Address", c.address, 'maxlength="300"')}
+        <div class="field-row">
+          ${field("phone", "Phone", c.phone, 'type="tel" maxlength="16" placeholder="10 digit mobile number"')}
+          ${field("email", 'Email <span class="muted">(optional)</span>', c.email, 'type="email" maxlength="254"')}
+        </div>
+        <div class="field-row">
+          ${field("hours", "Opening hours", c.hours, 'maxlength="160" placeholder="e.g. Mon–Sun, 11 AM – 11 PM"')}
+          ${field("instagram", "Instagram", c.instagramHandle, 'maxlength="31" placeholder="@yourcafe" autocapitalize="none" spellcheck="false"')}
+        </div>
+        ${field("map", "Google Maps embed", c.mapEmbedUrl, "", "In Google Maps: Share → Embed a map → Copy HTML, then paste it here.")}
+        ${field("directions", "Directions link", c.mapLink, "", "Opened by the “Get directions” button.")}
+        <div class="field"><label for="ci-story">Our story</label><textarea id="ci-story" name="story" rows="8">${esc((doc.story || []).join("\n\n"))}</textarea><p class="muted small">Leave an empty line between paragraphs.</p></div>
+        <p class="form-alert" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </form>`;
+  }
+
+  view.onclick = (e) => { if (e.target.closest("[data-retry]")) load(); };
+  view.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const v = (name) => f.elements[name].value.trim();
+    const alertEl = $(".form-alert", f);
+    const fail = (name, msg) => { alertEl.hidden = false; alertEl.textContent = msg; if (name) f.elements[name].focus(); };
+    alertEl.hidden = true;
+
+    const phone = v("phone").replace(/\D/g, "").replace(/^(?:91|0)(?=\d{10}$)/, "");
+    if (v("phone") && !/^[6-9]\d{9}$/.test(phone)) return fail("phone", "Enter a valid 10 digit mobile number.");
+    if (v("email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) return fail("email", "Enter a valid email address.");
+    const insta = v("instagram").replace(/^@/, "");
+    if (insta && !/^[\w.]{1,30}$/.test(insta)) return fail("instagram", "Enter only the Instagram username, like @yourcafe.");
+    // People paste the whole <iframe> code: take the address out of it.
+    const src = v("map").match(/src="([^"]+)"/);
+    const map = (src ? src[1] : v("map")).replace(/&amp;/g, "&");
+    if (map && !/^https:\/\/(www|maps)\.google\.[a-z.]+\/maps/.test(map)) return fail("map", "Paste the “Embed a map” code from Google Maps.");
+    if (v("directions") && !/^https:\/\/\S+$/.test(v("directions"))) return fail("directions", "The directions link must start with https://");
+    const story = v("story").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+    if (story.length > 10 || story.some((p) => p.length > 1000)) return fail("story", "The story can have up to 10 paragraphs of 1000 characters each.");
+
+    const btn = $('button[type="submit"]', f);
+    setBusy(btn, true, "Saving…");
+    try {
+      // The server replaces the whole record, so fields without a box here are sent back unchanged.
+      doc = await API.updateCafe({
+        name: doc.name || "Gossip Hub",
+        tagline: doc.tagline || "Good Food. Great Vibes. Better Conversations.",
+        headline: doc.headline || "MORE THAN JUST FOOD. IT'S A WHOLE VIBE.",
+        story,
+        openingHours: v("hours"),
+        address: v("address"),
+        contact: { phone, email: v("email"), mapEmbedUrl: map, mapLink: v("directions") },
+        social: {
+          instagramHandle: insta ? `@${insta}` : null,
+          instagramUrl: insta ? `https://www.instagram.com/${insta}/` : null,
+          facebookUrl: (doc.social || {}).facebookUrl,
+        },
+      });
+      flash("Cafe info saved");
+    } catch (err) { fail(null, err.message); }
+    setBusy(btn, false);
+  };
+  view.onchange = view.oninput = null;
+  VIEWS.cafe.refresh = load;
+  load();
+}
+
 /* ═══════════════ E. GAME LEADERBOARD (moderation) ═══════════════ */
 function leaderboardView() {
   let rows = [];
@@ -1100,7 +1197,7 @@ function accountView() {
     ${isOwner ? `
     <section class="adm-panel adm-narrow">
       <h2 class="card-title">Staff</h2>
-      <p class="muted small">Staff can manage orders, the menu, ratings, loyalty rewards and the leaderboard. Only owners can manage staff.</p>
+      <p class="muted small">Staff can manage orders, the menu, ratings, loyalty rewards and the leaderboard. Only owners can manage staff and the cafe info.</p>
       <div data-staff-list>${stateBox("Loading…", { spinner: true })}</div>
       <form class="adm-inline" data-add-staff novalidate>
         <div class="field"><label for="ns-user">New staff username</label><input id="ns-user" name="username" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. riya" /></div>

@@ -110,7 +110,35 @@
   const C = "customer";
   const S = "staff";
 
+  /* Built-in cafe details. The website shows these until the owner fills in "Cafe info" in the admin panel. */
+  const CAFE_DEFAULTS = {
+    address: "Kursi Road, Bakshi Ka Talab, Uttar Pradesh 226026",
+    phone: null,
+    email: null,
+    hours: null,
+    instagramHandle: "@thegossiphub_lko",
+    instagramUrl: "https://www.instagram.com/thegossiphub_lko/",
+    mapEmbedUrl: "https://www.google.com/maps?q=The+Gossip+Hub+Kursi+Road+Lucknow+226026&z=15&output=embed", // map shown on the Contact page
+    mapLink: "https://www.google.com/maps/dir/?api=1&destination=The+Gossip+Hub+Kursi+Road+Lucknow+226026", // "Get directions" button
+  };
+  /** The backend's cafe document as one flat object; anything empty there falls back to the built-in value. */
+  function cafeDetails(doc) {
+    const { contact = {}, social = {}, address, openingHours } = doc || {};
+    const own = {
+      address,
+      phone: contact.phone && `+91 ${contact.phone.slice(0, 5)} ${contact.phone.slice(5)}`,
+      email: contact.email,
+      hours: openingHours,
+      instagramHandle: social.instagramHandle,
+      instagramUrl: social.instagramUrl,
+      mapEmbedUrl: contact.mapEmbedUrl,
+      mapLink: contact.mapLink,
+    };
+    return Object.fromEntries(Object.entries(CAFE_DEFAULTS).map(([k, v]) => [k, own[k] || v]));
+  }
+
   window.GossipAPI = {
+    cafeDetails,
     BASE_URL,
     ApiError,
     decodeToken: decode,
@@ -128,6 +156,7 @@
 
     health: () => request("/health"),
     sendMessage: (message) => request("/contact", { method: "POST", body: message }),
+    cafe: () => request("/cafe"),
     gallery: (params) => request(`/gallery${q(params)}`),
 
     /* â”€â”€ menu (public) â”€â”€ */
@@ -206,6 +235,7 @@
     messages: (params) => request(`/contact${q(params)}`, { auth: S }),
     setMessageStatus: (id, status) =>
       request(`/contact/${encodeURIComponent(id)}/status`, { method: "PATCH", body: { status }, auth: S }),
+    updateCafe: (cafe) => request("/cafe", { method: "PUT", body: cafe, auth: S }),
     uploadGallery: (formData) => request("/gallery", { method: "POST", body: formData, auth: S }),
     updateGalleryItem: (id, item) => request(`/gallery/${encodeURIComponent(id)}`, { method: "PUT", body: item, auth: S }),
     deleteGalleryItem: (id) => request(`/gallery/${encodeURIComponent(id)}`, { method: "DELETE", auth: S }),

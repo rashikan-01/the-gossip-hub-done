@@ -144,15 +144,8 @@ const products = [
 const site = {
   name: "Gossip Hub",
   tagline: "Good Food. Great Vibes. Better Conversations.",
-  contact: {
-    address: "Kursi Road, Bakshi Ka Talab, Uttar Pradesh 226026",
-    phone: null, // e.g. "+91 90000 00000"
-    hours: null, // e.g. "Mon–Sun · 11 AM – 11 PM"
-    instagramUrl: "https://www.instagram.com/thegossiphub_lko/",
-    instagramHandle: "@thegossiphub_lko",
-    mapEmbedUrl: "https://www.google.com/maps?q=The+Gossip+Hub+Kursi+Road+Lucknow+226026&z=15&output=embed",
-    mapLink: "https://www.google.com/maps/dir/?api=1&destination=The+Gossip+Hub+Kursi+Road+Lucknow+226026",
-  },
+  // Address, phone, hours, Instagram and map: the owner edits them in the admin panel ("Cafe info").
+  // The built-in values are CAFE_DEFAULTS in api.js.
   /** Product ids for the Bestsellers collection. */
   popularPicks: ["cheesy-lover-burger", "chicken-tikka-pizza", "paneer-kurkure-momos", "classic-cheese-loaded-fries", "red-sauce-pasta-veg", "kitkat-shake", "chicken-tandoori-wrap", "chocolava-cake"],
   /** Photographs used outside the menu (files in images/photos). Stock photos, not the actual cafe. */
@@ -2674,20 +2667,22 @@ const gallery = $("#gallery-grid") && (() => {
 const INSTAGRAM = (cls) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${cls}" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor"/></svg>`;
 
+const MAIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>`;
+
 (function contactAndFooter() {
-  const c = site.contact;
-  /** Shows the configured value, or a clearly marked placeholder. */
-  const val = (v, hint) => (v ? `<span>${escapeHtml(v)}</span>` : `<span class="rounded-md border border-dashed border-current/40 px-1.5 py-0.5 text-[0.9em] opacity-70">${escapeHtml(hint)}</span>`);
+  function paint(c) {
   const rows = [
-    { ic: icon("map-pin", "h-5 w-5"), label: "Address", v: c.address, hint: "Add address in js/script.js (site.contact)" },
-    { ic: icon("phone", "h-5 w-5"), label: "Call us", v: c.phone, hint: "Add phone number" },
-    { ic: icon("clock", "h-5 w-5"), label: "Opening hours", v: c.hours, hint: "Add opening hours" },
-    { ic: INSTAGRAM("h-5 w-5"), label: "Instagram", v: c.instagramHandle, hint: "Add Instagram handle" },
-  ];
+    { ic: icon("map-pin", "h-5 w-5"), label: "Address", v: c.address },
+    { ic: icon("phone", "h-5 w-5"), label: "Call us", v: c.phone },
+    { ic: MAIL, label: "Email", v: c.email },
+    { ic: icon("clock", "h-5 w-5"), label: "Opening hours", v: c.hours },
+    { ic: INSTAGRAM("h-5 w-5"), label: "Instagram", v: c.instagramHandle },
+  ].filter((r) => r.v); // customers only see details that are filled in
   // Contact page only.
   if ($("#contact-rows")) $("#contact-rows").innerHTML = rows
-    .map(({ ic, label, v, hint }) => {
-      let body = val(v, hint);
+    .map(({ ic, label, v }) => {
+      let body = `<span class="break-words">${escapeHtml(v)}</span>`;
+      if (label === "Email") body = `<a href="mailto:${escapeHtml(v)}" class="break-all hover:text-cherry">${escapeHtml(v)}</a>`;
       if (label === "Call us" && v) body = `<a href="tel:${escapeHtml(v.replace(/\s/g, ""))}" class="hover:text-cherry">${escapeHtml(v)}</a>`;
       if (label === "Instagram" && v && c.instagramUrl) body = `<a href="${escapeHtml(c.instagramUrl)}" target="_blank" rel="noreferrer" class="hover:text-cherry">${escapeHtml(v)}</a>`;
       return `<li class="flex items-start gap-4 rounded-[24px] bg-white p-5 shadow-sm">
@@ -2726,6 +2721,26 @@ const INSTAGRAM = (cls) =>
       return `<li>${v && href ? `<a href="${escapeHtml(href)}"${external ? ' target="_blank" rel="noreferrer"' : ""} class="${cls} hover:translate-x-1 hover:bg-white/[0.04]">${body}</a>` : `<div class="${cls}">${body}</div>`}</li>`;
     })
     .join("");
+  }
+
+  /* Draws the remembered details at once, then updates them if the owner has changed something. */
+  const API = window.GossipAPI;
+  const CACHE = "gossiphub-cafe";
+  let cafe = null;
+  try { cafe = JSON.parse(localStorage.getItem(CACHE)); } catch {}
+  function paintAll() {
+    paint(API ? API.cafeDetails(cafe) : {});
+    const story = $("#about-story");
+    if (story && cafe && Array.isArray(cafe.story) && cafe.story.length) story.innerHTML = cafe.story.map((p) => `<p>${escapeHtml(p)}</p>`).join("");
+  }
+  paintAll();
+  if (API) API.cafe().then((doc) => {
+    if (JSON.stringify(doc) === JSON.stringify(cafe)) return;
+    cafe = doc;
+    try { localStorage.setItem(CACHE, JSON.stringify(doc)); } catch {}
+    paintAll();
+  }).catch(() => {}); // server unreachable or nothing saved yet: keep what is on screen
+
   $("#year").textContent = new Date().getFullYear();
 
   // The footer opens out of a rounded card as it scrolls in.
