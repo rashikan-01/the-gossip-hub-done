@@ -7258,3 +7258,16 @@ body.has-cart-bar .combo-sticky { bottom: calc(var(--cart-bar-space) + env(safe-
 /* menu photos: flat, no pop-out */
 .dish-frame { animation: none; box-shadow: none; }
 .dish-frame::after { content: none; }
+/* admin gallery: upload box (the real file input lies invisibly on top) */
+.upload-box { position: relative; display: flex; align-items: center; gap: 1rem; min-height: 6rem; padding: 1.1rem 1.25rem; border: 1.5px solid rgba(56, 35, 31, 0.15); border-radius: 18px; background: var(--color-cream); transition: border-color 0.2s, box-shadow 0.2s; }
+.upload-box__icon { flex: none; width: 3rem; height: 3rem; padding: 0.7rem; border-radius: 999px; background: #fff; color: var(--color-cherry); transition: background-color 0.2s, color 0.2s; }
+.upload-box__text { display: grid; gap: 0.15rem; min-width: 0; }
+.upload-box__title { color: var(--color-cherry); font-size: 1.05rem; font-weight: 800; }
+.upload-box__status { font-size: 0.875rem; color: rgba(56, 35, 31, 0.65); }
+.upload-box.has-files .upload-box__status { font-weight: 700; color: var(--color-espresso); }
+.upload-box__names { font-size: 0.8125rem; line-height: 1.4; overflow-wrap: anywhere; color: rgba(56, 35, 31, 0.65); }
+.upload-box__names[hidden] { display: none; }
+.upload-box input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+.upload-box:hover { border-color: rgba(148, 45, 67, 0.55); box-shadow: 0 10px 24px -18px rgba(148, 45, 67, 0.7); }
+.upload-box:hover .upload-box__icon { background: var(--color-cherry); color: var(--color-cream); }
+.upload-box:focus-within { border-color: var(--color-cherry); box-shadow: 0 0 0 3px rgba(148, 45, 67, 0.18); }

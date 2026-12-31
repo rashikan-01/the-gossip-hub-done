@@ -2696,7 +2696,7 @@ const gallery = $("#gallery-grid") && (() => {
     .join("");
   }
   draw();
-  if (window.GossipAPI) window.GossipAPI.gallery().then((items) => {
+  if (window.GossipAPI) window.GossipAPI.gallery({ limit: 200 }).then((items) => {
     const next = items.map((g) => ({ id: g.optimizedUrl || g.imageUrl, alt: g.caption || "Photo from Gossip Hub", label: g.caption }));
     if (JSON.stringify(next) === JSON.stringify(live)) return;
     live = next;

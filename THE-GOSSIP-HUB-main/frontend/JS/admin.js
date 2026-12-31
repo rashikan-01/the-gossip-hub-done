@@ -949,7 +949,17 @@ function galleryView() {
       <h2 class="card-title">Add photos</h2>
       <p class="muted small">JPG, PNG or WebP, up to ${MAX_MB} MB each, ${MAX_FILES} at a time.</p>
       <form class="adm-gallery-form" data-upload novalidate>
-        <div class="field"><label for="gl-files">Photos</label><input id="gl-files" name="images" type="file" accept="${TYPES.join(",")}" multiple /></div>
+        <div class="field"><label for="gl-files">Photos</label>
+          <div class="upload-box" data-upload-box>
+            <svg class="upload-box__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M12 12v9"/><path d="m8 16 4-4 4 4"/></svg>
+            <span class="upload-box__text">
+              <strong class="upload-box__title">Choose Photos</strong>
+              <span class="upload-box__status" id="gl-status" data-upload-status aria-live="polite">No photos selected</span>
+              <span class="upload-box__names" data-upload-names hidden></span>
+            </span>
+            <input id="gl-files" name="images" type="file" accept="${TYPES.join(",")}" multiple aria-describedby="gl-status" />
+          </div>
+        </div>
         <div class="field-row">
           <div class="field"><label for="gl-cap">Caption <span class="muted">(optional)</span></label><input id="gl-cap" name="caption" maxlength="100" /></div>
           <div class="field"><label for="gl-cat">Category <span class="muted">(optional)</span></label><input id="gl-cat" name="category" maxlength="40" placeholder="e.g. Interior, Food, Events" /></div>
@@ -960,6 +970,16 @@ function galleryView() {
     </section>
     <div data-result>${stateBox("Loading photos…", { spinner: true })}</div>`;
   const result = $("[data-result]", view);
+
+  /** Shows how many photos are chosen, and their names. */
+  function paintChosen() {
+    const files = [...$("#gl-files", view).files];
+    const names = $("[data-upload-names]", view);
+    $("[data-upload-box]", view).classList.toggle("has-files", files.length > 0);
+    $("[data-upload-status]", view).textContent = files.length ? `${files.length} photo${files.length === 1 ? "" : "s"} selected` : "No photos selected";
+    names.hidden = !files.length;
+    names.textContent = files.map((x) => x.name).join(", ");
+  }
 
   const card = (g) => `
     <article class="adm-photo" data-id="${esc(g._id)}">
@@ -1008,6 +1028,7 @@ function galleryView() {
     try {
       const added = await API.uploadGallery(new FormData(f));
       f.reset();
+      if (f.isConnected) paintChosen();
       flash(`${added.length} photo${added.length === 1 ? "" : "s"} added`);
       if (current === "gallery") load();
     } catch (err) { fail(err.message); }
@@ -1042,7 +1063,8 @@ function galleryView() {
       $(".adm-count", result).textContent = `${items.length} photo${items.length === 1 ? "" : "s"}, newest first`;
     } else setBusy(save || remove, false);
   };
-  view.onchange = view.oninput = null;
+  view.onchange = (e) => { if (e.target.id === "gl-files") { $("[data-upload] .form-alert", view).hidden = true; paintChosen(); } };
+  view.oninput = null;
   VIEWS.gallery.refresh = load;
   load();
 }
