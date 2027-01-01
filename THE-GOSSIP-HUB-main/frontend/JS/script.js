@@ -465,7 +465,7 @@ function addLiveItem(item, variant, opts = {}) {
   }, qty);
   if (opts.note !== undefined) store.update(key, { note: opts.note });
   if (opts.from) flyToCart(opts.from, dishPhoto(item) ? img(dishPhoto(item)) : "images/logo-the.png");
-  notify(`${item.name}${item.variants.length > 1 ? ` (${variant.label})` : ""} added`);
+  notify(opts.message || `${item.name}${item.variants.length > 1 ? ` (${variant.label})` : ""} added`);
   return true;
 }
 window.GossipCart = {
@@ -480,6 +480,7 @@ window.GossipCart = {
   clear: () => store.clear(),
   addLiveItem,
   photo: (line) => photo(line.image, ""),
+  say: (msg) => toast.show(msg),
   open: (step) => cartDrawer.open(step),
   close: () => cartDrawer.close(),
 };
@@ -1089,7 +1090,7 @@ const mobileNav = (() => {
 
 /* ═══════════════ PAGES (index.html, about.html, menu.html, gallery.html, contact.html) ═══════════════
    Each page's <body data-page="…"> says which page it is. */
-const PAGES = { home: "index.html", about: "about.html", menu: "menu.html", gallery: "gallery.html", contact: "contact.html", account: "account.html", login: "login.html" };
+const PAGES = { home: "index.html", about: "about.html", menu: "menu.html", gallery: "gallery.html", contact: "contact.html", account: "account.html", favourites: "favourites.html", login: "login.html" };
 const routeHooks = {}; // page → { enter() }
 
 const router = (() => {
@@ -3018,6 +3019,7 @@ intro.start();
 if (["home", "menu", "about"].includes(document.body.dataset.page)) loadLiveMenu();
 favs.load();
 window.addEventListener("gossip:auth", () => favs.load()); // logged in or out
+window.addEventListener("gossip:favourites", () => favs.load()); // removed on the favourites page
 window.addEventListener("pageshow", (e) => e.persisted && favs.load()); // browser "back" from the favourites page
 
 })();
