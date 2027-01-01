@@ -231,6 +231,22 @@ function accountPage() {
   let tab = "current";
   let loadError = null;
   const open = new Set(); // order ids whose details are expanded
+  let entering = true; // the stamps and progress bar animate once, not on every automatic refresh
+  let tabMoved = false; // true while drawing right after a tab was clicked
+
+  const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICO = {
+    phone: ico('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
+    calendar: ico('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 2.8v4M16 2.8v4"/>'),
+    receipt: ico('<path d="M5 3v18l2.3-1.5L9.7 21l2.3-1.5 2.3 1.5 2.4-1.5L19 21V3Z"/><path d="M9 8h6M9 12h6"/>'),
+    refresh: ico('<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4.5V11h-6.500"/>'),
+    dinein: ico('<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18M19 15V3c-2.500 1-4 3.500-4 7v5h4Zm0 0v6"/>'),
+    preorder: ico('<path d="M5 8h14l-1 12.500H6Z"/><path d="M8.500 8V6.500a3.500 3.500 0 0 1 7 0V8"/>'),
+    delivery: ico('<circle cx="6.500" cy="17.500" r="2.500"/><circle cx="17.500" cy="17.500" r="2.500"/><path d="M9 17.500h6L13 7h-3M14 11h4l2 4.500M3 13.500h5"/>'),
+    chevron: ico('<path d="m6 9 6 6 6-6"/>'),
+    cup: ico('<path d="M5 9h11v5.500A4.500 4.500 0 0 1 11.500 19h-2A4.500 4.500 0 0 1 5 14.500Z"/><path d="M16 10.500h1.500a2.250 2.250 0 0 1 0 4.500H16M8.500 3.500c-.8 1 .8 1.800 0 3M12.500 3.500c-.8 1 .8 1.800 0 3"/>'),
+    gift: ico('<rect x="3.500" y="8" width="17" height="4" rx="1"/><path d="M5 12v8.500h14V12M12 8v12.500M12 8S11 3.500 8.300 3.500a2.200 2.200 0 0 0 0 4.500M12 8s1-4.500 3.700-4.500a2.200 2.200 0 0 1 0 4.500"/>'),
+  };
 
   const isRated = (o) => o.rated || ratedOrders.has(o._id);
   const isCurrent = (o) => ["placed", "preparing", "served"].includes(o.status);
@@ -249,19 +265,22 @@ function accountPage() {
 
   function profileHtml() {
     const initial = esc((me && me.name ? me.name.trim()[0] : "?").toUpperCase());
+    const phone = esc(fmtPhone(me && me.phone));
+    const row = (icon, label, value) => `<div><span class="acc-dl__ico">${icon}</span><dt>${label}</dt><dd>${value}</dd></div>`;
     return `
-      <article class="card acc-profile">
+      <article class="acc-card acc-profile">
         <div class="acc-profile__head">
           <span class="acc-avatar" aria-hidden="true">${initial}</span>
-          <div>
+          <div class="acc-profile__who">
+            <p class="acc-kicker">Gossip Hub member</p>
             <h2 class="acc-name">${esc(me ? me.name : "")}</h2>
-            <p class="muted">${esc(fmtPhone(me && me.phone))}</p>
+            <p class="acc-phone">${phone}</p>
           </div>
         </div>
         <dl class="acc-dl">
-          <div><dt>Mobile</dt><dd>${esc(fmtPhone(me && me.phone))}</dd></div>
-          <div><dt>Member since</dt><dd>${me && me.createdAt ? esc(fmtDate(me.createdAt)) : "—"}</dd></div>
-          <div><dt>Orders</dt><dd>${orders.length}</dd></div>
+          ${row(ICO.phone, "Mobile", phone)}
+          ${row(ICO.calendar, "Member since", me && me.createdAt ? esc(fmtDate(me.createdAt)) : "—")}
+          ${row(ICO.receipt, "Total orders", orders.length)}
         </dl>
         <div class="acc-actions">
           <a href="menu.html" class="btn btn-primary">Order now</a>
@@ -274,18 +293,24 @@ function accountPage() {
   function loyaltyHtml() {
     if (!loyalty) return "";
     const slots = loyalty.slots || 6;
+    const left = slots - loyalty.stamps;
+    const pct = Math.min(100, (loyalty.stamps / slots) * 100);
+    const reward = loyalty.rewardsAvailable;
     return `
-      <article class="card acc-loyalty">
-        <h2 class="card-title">Loyalty pass</h2>
-        <p class="muted">A little thank-you for coming back. Earn one stamp for each eligible paid order (max one a day).</p>
-        <ol class="stamps" aria-label="${loyalty.stamps} of ${slots} stamps">
-          ${Array.from({ length: slots }, (_, i) => `<li class="stamp ${i < loyalty.stamps ? "is-on" : ""}" aria-hidden="true">${i < loyalty.stamps ? "★" : i + 1}</li>`).join("")}
+      <article class="acc-card acc-loyalty">
+        <div class="acc-loyalty__head">
+          <div><p class="acc-kicker">Coffee club</p><h2 class="card-title">Loyalty pass</h2></div>
+          <span class="acc-loyalty__count"><strong>${loyalty.stamps}</strong>/${slots}</span>
+        </div>
+        <ol class="stamps" style="--slots:${slots}" aria-label="${loyalty.stamps} of ${slots} stamps">
+          ${Array.from({ length: slots }, (_, i) => `<li class="stamp ${i < loyalty.stamps ? "is-on" : ""}" style="--i:${i}" aria-hidden="true">${i < loyalty.stamps ? ICO.cup : i === slots - 1 ? ICO.gift : i + 1}</li>`).join("")}
         </ol>
-        <div class="loyalty-progress"><span>${loyalty.stamps} of ${slots} stamps collected</span><span>${Math.round((loyalty.stamps / slots) * 100)}%</span></div>
-        <div class="loyalty-track"><span style="width:${Math.min(100, (loyalty.stamps / slots) * 100)}%"></span></div>
-        <p class="acc-reward">${loyalty.rewardsAvailable > 0
-          ? `<strong>${loyalty.rewardsAvailable} reward${loyalty.rewardsAvailable > 1 ? "s" : ""} unlocked!</strong> Show your registered phone number at the counter to redeem.`
-          : `${slots - loyalty.stamps} more stamp${slots - loyalty.stamps === 1 ? "" : "s"} until your next reward.`}</p>
+        <div class="loyalty-progress"><span>${loyalty.stamps} collected</span><span>${left} to go</span></div>
+        <div class="loyalty-track"><span style="width:${pct}%"></span></div>
+        <p class="acc-reward ${reward > 0 ? "is-ready" : ""}">${ICO.gift}<span>${reward > 0
+          ? `<strong>${reward} reward${reward > 1 ? "s" : ""} unlocked!</strong> Show your registered phone number at the counter to redeem.`
+          : `<strong>${left} more stamp${left === 1 ? "" : "s"}</strong> until your next reward.`}</span></p>
+        <p class="acc-loyalty__rule">One stamp for each eligible paid order, up to one a day.</p>
       </article>`;
   }
 
@@ -305,12 +330,13 @@ function accountPage() {
       <li>
         <details class="order-card" data-order="${esc(o._id)}" ${open.has(o._id) ? "open" : ""}>
           <summary>
+            <span class="order-card__ico">${ICO[o.orderType] || ICO.receipt}</span>
             <span class="order-card__main">
-              <span class="order-card__id">#${shortId(o._id)}</span>
+              <span class="order-card__top"><span class="order-card__id">#${shortId(o._id)}</span>${statusBadge(o.status, o.orderType)}</span>
               <span class="order-card__where">${esc(where)}</span>
-              <span class="muted order-card__meta">${esc(fmtDateTime(o.createdAt))} · ${n} item${n === 1 ? "" : "s"}</span>
+              <span class="order-card__meta"><span>${esc(fmtDateTime(o.createdAt))}</span><span>${n} item${n === 1 ? "" : "s"}</span></span>
             </span>
-            <span class="order-card__side">${statusBadge(o.status, o.orderType)}<span class="price order-card__total">${rupee(o.total)}</span></span>
+            <span class="order-card__side"><span class="price order-card__total">${rupee(o.total)}</span><span class="order-card__chev">${ICO.chevron}</span></span>
           </summary>
           <div class="order-card__body">
             ${trackerHtml(o)}
@@ -344,17 +370,17 @@ function accountPage() {
     const previous = orders.filter((o) => !isCurrent(o));
     const list = tab === "current" ? current : previous;
     return `
-      <section class="card acc-orders" aria-labelledby="orders-h">
+      <section class="acc-card acc-orders" aria-labelledby="orders-h">
         <div class="acc-orders__head">
-          <h2 id="orders-h" class="card-title">My orders</h2>
-          <button type="button" class="link-btn" data-refresh>Refresh</button>
+          <div><p class="acc-kicker">Your visits</p><h2 id="orders-h" class="card-title">My orders</h2></div>
+          <button type="button" class="acc-refresh" data-refresh>${ICO.refresh}<span>Refresh</span></button>
         </div>
-        <div class="seg" role="tablist" aria-label="Orders">
+        <div class="seg acc-tabs ${tabMoved ? "is-moving" : ""}" data-at="${tab}" role="tablist" aria-label="Orders">
           <button type="button" role="tab" aria-selected="${tab === "current"}" data-tab="current">Current <span class="seg__n">${current.length}</span></button>
           <button type="button" role="tab" aria-selected="${tab === "previous"}" data-tab="previous">Previous <span class="seg__n">${previous.length}</span></button>
         </div>
         ${list.length
-          ? `<ul class="order-list">${list.map(orderHtml).join("")}</ul>`
+          ? `<ul class="order-list ${tabMoved ? "is-moving" : ""}">${list.map(orderHtml).join("")}</ul>`
           : stateBox(tab === "current" ? "No orders in progress right now." : "No previous orders yet.", { action: '<a href="menu.html" class="btn btn-primary">Start an order</a>' })}
       </section>`;
   }
@@ -365,7 +391,9 @@ function accountPage() {
       root.innerHTML = stateBox(esc(loadError), { tone: "error", action: '<button type="button" class="btn btn-primary" data-retry>Try again</button>' });
       return;
     }
+    root.classList.toggle("is-entering", entering);
     root.innerHTML = `<div class="acc-side">${profileHtml()}${loyaltyHtml()}</div>${ordersHtml()}`;
+    entering = tabMoved = false;
     if (loadError) flash(loadError, "error");
   }
 
@@ -661,9 +689,10 @@ function accountPage() {
   root.addEventListener("click", async (e) => {
     const t = e.target;
     if (t.closest("[data-retry]")) { root.innerHTML = stateBox("Loading…", { spinner: true }); return load(true); }
-    if (t.closest("[data-refresh]")) return load();
+    const rf = t.closest("[data-refresh]");
+    if (rf) { rf.disabled = true; rf.classList.add("is-busy"); return load(); } // load() draws a fresh button
     const tb = t.closest("[data-tab]");
-    if (tb) { tab = tb.dataset.tab; return render(); }
+    if (tb) { tabMoved = tab !== tb.dataset.tab; tab = tb.dataset.tab; return render(); }
     if (t.closest("[data-change-pin]")) return pinDialog();
     if (t.closest("[data-logout]")) {
       API.logout();
