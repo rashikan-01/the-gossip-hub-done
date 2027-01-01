@@ -227,7 +227,6 @@ function accountPage() {
   let me = API.customer();
   let loyalty = null;
   let orders = [];
-  let favourites = [];
   let ratedOrders = new Set();
   let tab = "current";
   let loadError = null;
@@ -238,8 +237,8 @@ function accountPage() {
 
   async function load(first = false) {
     try {
-      const [c, l, o, f] = await Promise.all([API.me(), API.myLoyalty(), API.myOrders(), API.myFavourites()]);
-      me = c; loyalty = l; orders = o; favourites = f || []; loadError = null;
+      const [c, l, o] = await Promise.all([API.me(), API.myLoyalty(), API.myOrders()]);
+      me = c; loyalty = l; orders = o; loadError = null;
       if (first && !orders.some(isCurrent) && orders.length) tab = "previous";
     } catch (err) {
       if (err.status === 401) return;
@@ -265,7 +264,6 @@ function accountPage() {
           <div><dt>Orders</dt><dd>${orders.length}</dd></div>
         </dl>
         <div class="acc-actions">
-          <a href="favourites.html" class="btn btn-secondary">♥ Favourites</a>
           <a href="menu.html" class="btn btn-primary">Order now</a>
           <button type="button" class="btn btn-secondary" data-change-pin>Change PIN</button>
           <button type="button" class="btn btn-secondary" data-logout>Log out</button>

@@ -288,15 +288,28 @@ function loadLiveMenu() {
 }
 try { applyMenu(JSON.parse(localStorage.getItem(MENU_CACHE)) || []); } catch { dishes = []; menuCats = []; }
 
-/* Hearts: dishes saved to the customer's favourites. */
+/* Hearts: dishes saved to the customer's favourites (stored in their account).
+   The heart in the header opens them and shows how many there are. */
 const favs = {
   ids: new Set(),
   paint(scope = document) {
     $$("[data-fav]", scope).forEach((b) => b.setAttribute("aria-pressed", String(favs.ids.has(b.dataset.fav))));
   },
+  paintBadge(pop = false) {
+    const btn = $("#fav-btn"), badge = $("#fav-badge");
+    if (!btn) return;
+    const n = favs.ids.size;
+    btn.setAttribute("aria-label", n ? `My favourites, ${n} dish${n === 1 ? "" : "es"}` : "My favourites");
+    btn.classList.toggle("has-items", n > 0);
+    badge.hidden = !n;
+    badge.textContent = n > 99 ? "99+" : n;
+    if (pop && n) animate(badge, [{ transform: "scale(.4)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 380, easing: SPRING });
+  },
   load() {
     const API = window.GossipAPI;
-    if (API && API.isCustomer()) API.myFavourites().then((l) => { favs.ids = new Set(l.map((m) => m._id)); favs.paint(); }).catch(() => {});
+    const show = (ids) => { favs.ids = new Set(ids); favs.paint(); favs.paintBadge(); };
+    if (!API || !API.isCustomer()) return show([]);
+    API.myFavourites().then((l) => show(l.map((m) => m._id))).catch(() => {});
   },
   async toggle(btn) {
     const API = window.GossipAPI;
@@ -307,10 +320,11 @@ const favs = {
     try {
       await (on ? API.addFavourite(id) : API.removeFavourite(id));
       on ? favs.ids.add(id) : favs.ids.delete(id);
-      notify(on ? "Saved to your favourites" : "Removed from your favourites");
-    } catch (err) { notify(err.message); }
+      toast.show(on ? "Saved to your favourites" : "Removed from your favourites", on && { label: "View", go: () => { location.href = "favourites.html"; } });
+    } catch (err) { toast.show(err.message); }
     btn.disabled = false;
     favs.paint();
+    favs.paintBadge(on);
   },
 };
 const heartBtn = (p) => `<button type="button" data-fav="${escapeHtml(p.id)}" class="heart-btn" aria-pressed="${favs.ids.has(p.id)}" aria-label="Save ${escapeHtml(p.name)} to favourites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.6 3.5 9.3A4.8 4.8 0 0 1 12 6.3a4.8 4.8 0 0 1 8.5 3c0 6.3-8.5 11.2-8.5 11.2Z"/></svg></button>`;
@@ -563,14 +577,15 @@ const toast = (() => {
     a ? (a.onfinish = () => old.remove()) : old.remove();
   }
   return {
-    show(msg) {
+    /** `act`: the link at the end, { label, go }. */
+    show(msg, act) {
       clearTimeout(timer);
       if (el) el.remove();
       el = document.createElement("button");
       el.type = "button";
       el.className = "pointer-events-auto flex items-center gap-2 rounded-full bg-espresso py-3 pl-3 pr-5 text-sm font-semibold text-cream shadow-2xl";
-      el.innerHTML = `<span class="grid h-7 w-7 place-items-center rounded-full bg-terra text-espresso">${icon("check", "h-4 w-4")}</span>${escapeHtml(msg)} · <span class="underline underline-offset-2">View cart</span>`;
-      el.addEventListener("click", () => cartDrawer.open());
+      el.innerHTML = `<span class="grid h-7 w-7 place-items-center rounded-full bg-terra text-espresso">${icon("check", "h-4 w-4")}</span>${escapeHtml(msg)}${act ? ` · <span class="underline underline-offset-2">${act.label}</span>` : ""}`;
+      el.addEventListener("click", () => (act ? act.go() : hide()));
       $("#toast-root").appendChild(el);
       animate(el, [{ transform: "translateY(-20px) scale(.9)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 400, easing: SPRING });
       timer = setTimeout(hide, 2200);
@@ -579,7 +594,7 @@ const toast = (() => {
 })();
 
 function notify(msg) {
-  toast.show(msg);
+  toast.show(msg, { label: "View cart", go: () => cartDrawer.open() });
   cartButton.bump();
 }
 
@@ -3001,7 +3016,9 @@ initMagnetic();
 router.start();
 intro.start();
 if (["home", "menu", "about"].includes(document.body.dataset.page)) loadLiveMenu();
-if (document.body.dataset.page === "menu") favs.load();
+favs.load();
+window.addEventListener("gossip:auth", () => favs.load()); // logged in or out
+window.addEventListener("pageshow", (e) => e.persisted && favs.load()); // browser "back" from the favourites page
 
 })();
 

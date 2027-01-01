@@ -7271,3 +7271,13 @@ body.has-cart-bar .combo-sticky { bottom: calc(var(--cart-bar-space) + env(safe-
 .upload-box:hover { border-color: rgba(148, 45, 67, 0.55); box-shadow: 0 10px 24px -18px rgba(148, 45, 67, 0.7); }
 .upload-box:hover .upload-box__icon { background: var(--color-cherry); color: var(--color-cream); }
 .upload-box:focus-within { border-color: var(--color-cherry); box-shadow: 0 0 0 3px rgba(148, 45, 67, 0.18); }
+/* favourites heart in the header, next to the cart */
+.fav-btn:hover { color: var(--color-cherry); }
+.fav-btn.has-items { color: var(--color-cherry); }
+.fav-btn.has-items svg { fill: currentColor; }
+.fav-badge { position: absolute; top: -0.25rem; right: -0.25rem; display: grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding-inline: 0.25rem; border-radius: 999px; background: var(--color-cherry); color: var(--color-cream); box-shadow: 0 0 0 2px var(--color-cream); font-size: 0.6875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fav-badge[hidden] { display: none; }
+/* very narrow phones: four round buttons must fit beside the logo */
+@media (max-width: 374px) {
+  #fav-btn, #account-btn, #cart-btn, #burger { width: 2.375rem; height: 2.375rem; }
+}

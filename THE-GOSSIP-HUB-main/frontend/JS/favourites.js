@@ -1,7 +1,7 @@
 (() => {
   const API = window.GossipAPI, root = document.getElementById("favourites-root");
   const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  if (!API.isCustomer()) { location.replace("login.html?next=favourites.html"); return; }
+  if (!API.isCustomer()) { location.replace("login.html?next=favourites.html&msg=favourites"); return; }
   const money = n => `₹${Number(n||0).toLocaleString("en-IN")}`;
   async function load() {
     root.innerHTML = '<p class="muted">Finding your favourites…</p>';
